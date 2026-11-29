@@ -1,0 +1,14 @@
+{
+  "schema": "NORDOI_APP055_EXCLUSIVE_SIGNED_ARCHIVE_ADMISSION_V1",
+  "parent_exact_sha": "cacfd2665216fae527f4f3eece5b347a2d2bb613",
+  "prior_app_regressions_per_os": 1274,
+  "new_tests_per_os": 12,
+  "total_tests_per_os": 1286,
+  "total_expected_four_os_tests": 5144,
+  "demo_assertions_per_os": 8,
+  "formal_bureau_certification": "NOT_CERTIFIED",
+  "r6f": "IN_PROGRESS_UNCERTIFIED",
+  "r6g": "LOCKED_BY_SEQUENCE",
+  "native_admission_gates_unmet": 12,
+  "production": "NOT_AUTHORIZED"
+}
