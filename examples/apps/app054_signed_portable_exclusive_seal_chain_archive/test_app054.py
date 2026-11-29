@@ -18,19 +18,27 @@ class Signed(unittest.TestCase):
         self.addCleanup(self.t.doCleanups)
         self.archive=self.t.pack()
         self.base=self.t.t.base
-        self.key=self.base/"archive-signing-key"
-        self.public=self.base/"archive-trusted.pub"
-        self.message=self.base/"archive-statement.json"
-        self.sig=self.base/"archive-statement.sig"
+        # APP-044 is transitively exercised by the APP-053 fixture in this base.
+        # Never overwrite or reuse its signing identity or statement.
+        self.signing_dir=self.base/"app054-signing"
+        self.signing_dir.mkdir(mode=0o700)
+        self.key=self.signing_dir/"key"
+        self.public=self.signing_dir/"trusted.pub"
+        self.message=self.signing_dir/"statement.json"
+        self.sig=self.signing_dir/"statement.sig"
         self.generate(self.key)
         fields=Path(str(self.key)+".pub").read_text("ascii").split()
         self.public.write_bytes((" ".join(fields[:2])+"\n").encode("ascii"))
         self.key_pin=app.transfer.sha(self.public.read_bytes())
 
     def generate(self,path):
+        self.assertFalse(path.exists() or path.is_symlink())
+        pub=Path(str(path)+".pub")
+        self.assertFalse(pub.exists() or pub.is_symlink())
         p=subprocess.run(["ssh-keygen","-q","-t","ed25519","-N","","-f",str(path)],
                          capture_output=True,timeout=30)
-        self.assertEqual(p.returncode,0,p.stderr)
+        self.assertEqual(p.returncode,0,(p.stdout,p.stderr))
+        self.assertTrue(path.is_file() and pub.is_file())
 
     def args(self,**change):
         a=dict(archive=self.t.output,statement=self.message,sender="agent-archive",
@@ -59,11 +67,17 @@ class Signed(unittest.TestCase):
         return app.verify(**a)
 
     def test_01_real_signed_archive(self):
+        # Explicitly distinguish the historical APP-044 identity from APP-054.
+        historical=self.base/"archive-trusted.pub"
+        self.assertTrue(historical.is_file())
+        old=historical.read_bytes()
+        self.assertNotEqual(self.public.read_bytes(),old)
         self.complete()
         r=self.verify()
         self.assertEqual(r["status"],"SIGNED_EXCLUSIVE_CHAIN_ARCHIVE_VERIFIED")
         self.assertEqual(r["crypto_signature"],"SSHSIG_ED25519_VERIFIED")
         self.assertEqual(r["transition_count"],1)
+        self.assertEqual(historical.read_bytes(),old)
 
     def test_02_wrong_key_pin(self):
         self.complete()
@@ -71,7 +85,7 @@ class Signed(unittest.TestCase):
 
     def test_03_wrong_signing_key(self):
         self.complete()
-        other=self.base/"other-archive-key"
+        other=self.signing_dir/"other-key"
         self.generate(other)
         self.sign(key=other)
         with self.assertRaises(Exception): self.verify()
