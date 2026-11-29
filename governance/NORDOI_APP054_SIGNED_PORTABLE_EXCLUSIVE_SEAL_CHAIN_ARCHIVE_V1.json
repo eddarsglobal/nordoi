@@ -1,0 +1,14 @@
+{
+  "schema": "NORDOI_APP054_SIGNED_PORTABLE_EXCLUSIVE_SEAL_CHAIN_ARCHIVE_V1",
+  "parent_exact_sha": "b9f7e43cec9f1f437294b1de45e8ee88f9bac57c",
+  "prior_app_regressions_per_os": 1262,
+  "new_tests_per_os": 12,
+  "total_tests_per_os": 1274,
+  "total_expected_four_os_tests": 5096,
+  "demo_assertions_per_os": 8,
+  "formal_bureau_certification": "NOT_CERTIFIED",
+  "r6f": "IN_PROGRESS_UNCERTIFIED",
+  "r6g": "LOCKED_BY_SEQUENCE",
+  "native_admission_gates_unmet": 12,
+  "production": "NOT_AUTHORIZED"
+}
