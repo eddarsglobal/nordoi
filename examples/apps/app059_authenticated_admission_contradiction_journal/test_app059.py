@@ -21,7 +21,7 @@ class Conflict(unittest.TestCase):
         self.record=self.t.accept()["record"]
         self.pin=app.transfer.sha(app.portable.serialize(self.record))
         self.alt=self.t.alternate()
-        self.journal=self.t.base/"conflict-journal"
+        self.journal=self.t.lab/"app059-conflict-journal"
         self.journal.mkdir()
 
     def args(self,**change):
@@ -138,9 +138,9 @@ class Conflict(unittest.TestCase):
     def test_11_detached_readonly_restart(self):
         self.preserve()
         cmd=self.cmd("audit")
-        self.t.root.rename(self.t.base/"relocated-sender-registry")
+        self.t.root.rename(self.t.lab/"app059-relocated-sender-registry")
         for i,n in enumerate(("package","ack","ack_signature")):
-            self.alt[n].rename(self.t.base/("relocated-conflict-"+str(i)))
+            self.alt[n].rename(self.t.lab/("app059-relocated-conflict-"+str(i)))
         before=self.snapshot()
         p=subprocess.run(cmd,capture_output=True,timeout=600)
         self.assertEqual(p.returncode,0,p.stdout+p.stderr)
