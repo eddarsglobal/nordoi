@@ -12,12 +12,12 @@ Publication sans écrasement par identifiant de contradiction déterministe ; ma
 - Signature, clé, contexte ou empreinte externe invalide : refus sans publication.
 - Identité déterministe, publication exclusive, refus d'écrasement et des entrées incomplètes ; audit sans mutation.
 - Concurrence dans un registre local stable partagé par processus coopérants ; détection des substitutions et des modifications observables pendant l'audit.
-- Régression des 1322 tests APP-058 par OS ; nouveaux tests et assertions à fixer selon le contrat réellement implémenté.
+- Régression des 1322 tests APP-058 par OS ; 12 nouveaux tests et 8 assertions par OS : 1334 tests par OS, 5336 tests et 32 assertions attendus, 61 suites.
 - Qualification Linux, macOS Intel, macOS Apple Silicon et Windows ; neuf contrôles machine Bureau, Rust Test Gate et E8. Aucun résultat anticipé.
 
 ## Limites et gouvernance
 Aucune preuve de complétude historique, d'anti-rejeu distribué, de durabilité physique, d'antirollback global ou d'état distant. Aucune autorité d'exécution ou d'admission native. Aucun changement de la RoadMap centrale ou des sources historiques.
-APP059_IMPLEMENTATION=PENDING
+APP059_IMPLEMENTATION=CANDIDATE_UNQUALIFIED
 APP059_C20=PENDING
 APP059_FORMAL_BUREAU_CERTIFICATION=NOT_CERTIFIED
 R6F=IN_PROGRESS_UNCERTIFIED
