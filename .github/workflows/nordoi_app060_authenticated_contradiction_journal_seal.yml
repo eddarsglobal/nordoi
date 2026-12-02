@@ -15,12 +15,20 @@ env:
 jobs:
   authenticated-contradiction-journal-seal-four-os:
     runs-on: ${{ matrix.os }}
-    # Windows performs the same nested native proof replay; preserve all suites.
+    # Windows: four disjoint native shards, joined by a fail-closed evidence gate.
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 330 || 180 }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15-intel, macos-15, ubuntu-latest, windows-latest]
+        shard: [0]
+        include:
+          - {os: windows-latest, shard: 1}
+          - {os: windows-latest, shard: 2}
+          - {os: windows-latest, shard: 3}
+    env:
+      SHARD_INDEX: ${{ matrix.shard }}
+      SHARD_COUNT: ${{ matrix.os == 'windows-latest' && 4 || 1 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,9 +68,15 @@ jobs:
           mkdir -p "$PROOF"
           index=0
           total=0
+          full_total=0
+          selected=0
+          : > "$PROOF/manifest.txt"
           while IFS='|' read -r folder script expected; do
             test -n "$folder" || continue
             index=$((index+1))
+            full_total=$((full_total+expected))
+            if [ "$(((index-1)%SHARD_COUNT))" -ne "$SHARD_INDEX" ]; then continue; fi
+            selected=$((selected+1))
             log="$PROOF/suite-$(printf '%02d' "$index")-$script.log"
             python -B -m unittest discover -s "$folder" -p "$script" -v 2>&1 | tee "$log"
             python - "$log" "$expected" <<'PY'
@@ -141,6 +155,13 @@ jobs:
           examples/apps/app001_quality_gate|test_app001.py|16
           SUITES
           test "$index" -eq 62
+          test "$full_total" -eq 1346
+          test "$selected" -gt 0
+          if [ "$SHARD_COUNT" -eq 4 ]; then
+            printf '%s\n' "$EXPECTED_HEAD" > "$PROOF/source_sha.txt"
+            printf '%s|%s|%s\n' "$SHARD_INDEX" "$selected" "$total" > "$PROOF/shard.txt"
+            echo "APP060_WINDOWS_SHARD=$SHARD_INDEX SUITES=$selected TESTS=$total"
+          else
           test "$total" -eq 1346
           echo "APP060_SUITE_COUNT=62" | tee "$PROOF/qualification.txt"
           echo "APP060_TESTS_PER_OS=1346" | tee -a "$PROOF/qualification.txt"
@@ -148,7 +169,9 @@ jobs:
           echo "APP060_REGRESSIONS=1334" | tee -a "$PROOF/qualification.txt"
           echo "APP060_UNLOGGED_NATIVE_EFFECTS=BLOCKED" | tee -a "$PROOF/qualification.txt"
           echo "APP060_PRODUCTION=NOT_AUTHORIZED" | tee -a "$PROOF/qualification.txt"
+          fi
       - name: Real cryptographic sealing of authenticated contradiction journal demonstration
+        if: matrix.os != 'windows-latest' || matrix.shard == 0
         shell: bash
         run: |
           set -euo pipefail
@@ -159,6 +182,82 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NORDOI_APP060_TRANSFER_${{ matrix.os }}
+          name: NORDOI_APP060_TRANSFER_${{ matrix.os }}${{ matrix.os == 'windows-latest' && format('-shard-{0}', matrix.shard) || '' }}
           path: ${{ runner.temp }}/NORDOI_APP060_TRANSFER_PROOFS/
           retention-days: 30
+          overwrite: true
+          if-no-files-found: error
+  windows-evidence-aggregate:
+    needs: authenticated-contradiction-journal-seal-four-os
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: NORDOI_APP060_TRANSFER_windows-latest-shard-*
+          path: ${{ runner.temp }}/APP060_WINDOWS_SHARDS
+      - name: Verify exact Windows suite union and eight demonstration assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          python -B - "$RUNNER_TEMP/APP060_WINDOWS_SHARDS" "$RUNNER_TEMP/APP060_WINDOWS_VERIFIED" <<'PY'
+          import json,os,pathlib,re,sys
+          root,out=map(pathlib.Path,sys.argv[1:])
+          wf=pathlib.Path(".github/workflows/nordoi_app060_authenticated_contradiction_journal_seal.yml").read_text(encoding="utf-8")
+          manifest=wf.split("done <<'SUITES'\n",1)[1].split("\n          SUITES",1)[0].splitlines()
+          manifest=[line.strip() for line in manifest]
+          assert len(manifest)==len(set(manifest))==62
+          assert sum(int(x.rsplit("|",1)[1]) for x in manifest)==1346
+          expected_dirs={"NORDOI_APP060_TRANSFER_windows-latest-shard-"+str(i) for i in range(4)}
+          assert {p.name for p in root.iterdir()}==expected_dirs
+          all_rows=[]
+          for i in range(4):
+              p=root/("NORDOI_APP060_TRANSFER_windows-latest-shard-"+str(i))
+              assert p.is_dir() and not p.is_symlink()
+              assert (p/"source_sha.txt").read_text().strip()==os.environ["EXPECTED_HEAD"]
+              rows=(p/"manifest.txt").read_text().splitlines()
+              assigned=[row for j,row in enumerate(manifest) if j%4==i]
+              assert rows==assigned,(i,rows,assigned)
+              total=sum(int(row.rsplit("|",1)[1]) for row in rows)
+              assert (p/"shard.txt").read_text().strip()==f"{i}|{len(rows)}|{total}"
+              logs=set()
+              for j,row in enumerate(manifest,1):
+                  if (j-1)%4!=i: continue
+                  _,script,n=row.split("|")
+                  name=f"suite-{j:02d}-{script}.log"
+                  logs.add(name)
+                  raw=(p/name).read_text(encoding="utf-8")
+                  assert re.findall(r"^Ran (\d+) tests in ",raw,re.M)==[n],name
+                  assert re.search(r"^OK$",raw,re.M) and not re.search(r"^FAILED(?: |$)",raw,re.M),name
+              assert {q.name for q in p.glob("suite-*.log")}==logs
+              assert (p/"demo.log").is_file()==(i==0)
+              all_rows.extend(rows)
+          assert len(all_rows)==len(set(all_rows))==62 and set(all_rows)==set(manifest)
+          p=root/"NORDOI_APP060_TRANSFER_windows-latest-shard-0"
+          names=("GENESIS_SEALED","AUTHENTIC_INVENTORY_SEALED","EXACT_PARENT_LINK","APPEND_ONLY_TRANSITION","READONLY_LIVE_AUDIT","DELETION_BLOCKED","NO_GLOBAL_OVERCLAIM","NO_EXECUTION_AUTHORITY")
+          claims=["APP060_"+n+"=PASS" for n in names]
+          actual=re.findall(r"^APP060_[A-Z_]+=PASS$",(p/"demo.log").read_text(),re.M)
+          assert actual==claims
+          assert json.loads((p/"APP060_DEMO.json").read_text())["assertions"]==claims
+          out.mkdir()
+          (out/"qualification.json").write_text(json.dumps({"source_sha":os.environ["EXPECTED_HEAD"],"os":"windows-latest","shards":4,"suites":62,"tests":1346,"assertions":claims,"status":"PASS","production":"NOT_AUTHORIZED"},indent=2)+"\n")
+          print("APP060_WINDOWS_SHARDS=4")
+          print("APP060_SUITE_COUNT=62")
+          print("APP060_TESTS_PER_OS=1346")
+          for claim in claims: print(claim)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NORDOI_APP060_WINDOWS_VERIFIED
+          path: ${{ runner.temp }}/APP060_WINDOWS_VERIFIED/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
