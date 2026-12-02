@@ -5,6 +5,10 @@ on:
       - 'examples/apps/app061_exclusive_authenticated_contradiction_seal_successor/**'
       - 'governance/NORDOI_APP061_EXCLUSIVE_AUTHENTICATED_CONTRADICTION_SEAL_SUCCESSOR_V1.json'
       - 'RoadMap_APP061.md'
+      - '.agentique-ai/**'
+      - 'AGENTS.md'
+      - 'PROJECT.md'
+      - 'scripts/app061_bureau_machine_review.py'
       - '.github/workflows/nordoi_app061_exclusive_authenticated_contradiction_seal_successor.yml'
   workflow_dispatch:
 permissions:
