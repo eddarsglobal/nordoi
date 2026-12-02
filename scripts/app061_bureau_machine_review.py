@@ -39,7 +39,20 @@ def main():
          and g["formal_bureau_certification"]=="NOT_CERTIFIED","GATE_CONTRADICTION")
     changed=set(subprocess.check_output(["git","diff","--name-only",PARENT,"HEAD"],cwd=ROOT,text=True).splitlines())
     allowed={"RoadMap_APP061.md", "governance/NORDOI_APP061_EXCLUSIVE_AUTHENTICATED_CONTRADICTION_SEAL_SUCCESSOR_V1.json", ".github/workflows/nordoi_app061_exclusive_authenticated_contradiction_seal_successor.yml", ".github/workflows/nordoi_app061_bureau_machine.yml", "scripts/app061_bureau_machine_review.py", "examples/apps/app061_exclusive_authenticated_contradiction_seal_successor/successor_app061.py", "examples/apps/app061_exclusive_authenticated_contradiction_seal_successor/test_app061.py", "examples/apps/app061_exclusive_authenticated_contradiction_seal_successor/demo_app061.py"}
+    # Explicit adoption paths; no wildcard and no relaxation of frozen historical records.
+    allowed.update([".agentique-ai/AI_SPEC.md",".agentique-ai/AI_CODING.md",".agentique-ai/AI_REASONING.md",".agentique-ai/AI_OPTIMIZATION.md",".agentique-ai/AI_RESEARCH.md",".agentique-ai/UPDATE.md",".agentique-ai/ADOPTION.json","AGENTS.md","PROJECT.md"])
     need(changed==allowed,"HISTORICAL_OR_UNEXPECTED_CHANGE")
+    adoption=json.loads((ROOT/".agentique-ai/ADOPTION.json").read_text("utf-8"))
+    need(adoption["master"]["commit_sha"]=="167b667073d825695f889a9fb51a3de57e30ac21" and adoption["master"]["repository_id"]==1475905692 and adoption["master"]["read_only"] is True,"MASTER_IDENTITY_MISMATCH")
+    need(adoption["repository_instance"]["last_included_update"]=="UPDATE-0001","UPDATE_ID_MISMATCH")
+    pinned={"AI_SPEC.md":"15e1fdb9b3c77091930c7899f29ca0668489c632","AI_CODING.md":"4e63d9b0a4720424872a89f19dd1cd3034e9018f","AI_REASONING.md":"7932d66e253483521eb541e91401dcdf03d5f41c","AI_OPTIMIZATION.md":"f54f9db7279fb7a2c8bd060bfbd002f7c0ba9bcb","AI_RESEARCH.md":"dace03c6a3305d942ba0244f277cadcd852d0cb7","UPDATE.md":"d309a999ce6c85024882cce1a10d2849f28543db"}
+    need(set(adoption["official_files"])==set(pinned),"UPDATE_FILE_SET_MISMATCH")
+    for name,pin in pinned.items():
+        item=adoption["official_files"][name]
+        need(item["local_path"]==".agentique-ai/"+name and item["git_blob_sha1"]==pin,"UPDATE_PROVENANCE_MISMATCH")
+        observed=subprocess.check_output(["git","rev-parse","HEAD:"+item["local_path"]],cwd=ROOT,text=True).strip()
+        need(observed==pin,"UPDATE_BLOB_MISMATCH:"+name)
+    need("MANDATORY ENTRY CHECK" in (ROOT/"AGENTS.md").read_text("utf-8"),"ENTRY_UPDATE_PROTOCOL_MISSING")
     checks={
       "ATLAS":[(source,"seal_app060 as prior"),(source,"prior.transition("),(source,"prior.audit("),(tests,"test_01_real_admission_and_live_audit")],
       "FERRUM":[(source,"folder.mkdir(mode=0o700)"),(tests,"test_04_concurrent_distinct_branches_one_winner"),(wf,"cargo build --offline --bin nordoi")],
