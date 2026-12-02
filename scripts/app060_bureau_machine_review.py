@@ -48,7 +48,7 @@ def main():
       "LEDGER":[(source,"NOT_STRICT_APPEND_ONLY"),(source,"SEAL_LINK_MISMATCH"),(tests,"test_10_wrong_link_or_mutated_member")],
       "CAPSTONE":[(source,'"reservation_release_authorized":False'),(source,'"execution_authorized":False'),(source,'"nonce_reset_authorized":False')],
       "ADVERSARY":[(tests,"test_03_deleted_conflict_blocked"),(tests,"test_04_unexpected_addition_blocked"),(tests,"test_09_removal_or_no_growth_cannot_extend")],
-      "VERITY":[(wf,'test "$total" -eq 1346'),(wf,"macos-15-intel, macos-15, ubuntu-latest, windows-latest"),(demo,"assert len(claims)==8")],
+      "VERITY":[(wf,'test "$total" -eq 1346'),(wf,"macos-15-intel, macos-15, ubuntu-latest, windows-latest"),(demo,"assert len(claims)==8"),(wf,"windows-evidence-aggregate:"),(wf,"assert len(all_rows)==len(set(all_rows))==62"),(wf,"assert actual==claims")],
       "GUARDIAN":[(source,'"production":"NOT_AUTHORIZED"'),(source,'"independent_completeness":"NOT_PROVEN"'),(source,'"global_antirollback":"NOT_PROVEN"')]
     }
     passed=[]
