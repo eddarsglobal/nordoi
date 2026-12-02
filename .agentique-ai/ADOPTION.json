@@ -1,0 +1,104 @@
+{
+  "schema": "AGENTIQUE_AI_CONSUMER_ADOPTION_V1",
+  "project": "NORDOI",
+  "consumer_repository_id": 1402652568,
+  "canonical_remote": "https://github.com/eddarsglobal/nordoi.git",
+  "master": {
+    "repository": "eddarsglobal/AGENTIQUE-AI",
+    "repository_id": 1475905692,
+    "branch": "main",
+    "commit_sha": "167b667073d825695f889a9fb51a3de57e30ac21",
+    "tree_sha": "dfe6354a1d32e9cd8b81b98e937d2e9f4eb02ece",
+    "read_only": true,
+    "distribution_version": "1.1.0"
+  },
+  "adoption_mode": "FRESH_ADOPTION_ON_VERIFIED_REMOTE_CANDIDATE",
+  "baseline_consumer_commit": "31b15cd99b20bd5f97be37da31df6c61c559fd80",
+  "exact_c20_parent": "eb9d5098eff53f9557772f762093830e18529c80",
+  "authority": "Explicit owner standing authorization, 2026-12-02, for ordinary compatible verified updates within existing permissions",
+  "repository_instance": {
+    "status": "VERIFIED_CONTENT_INCLUDED",
+    "last_included_update": "UPDATE-0001",
+    "applicable_update_ids": [
+      "UPDATE-0001"
+    ],
+    "pending_repository_content_ids": []
+  },
+  "local_instance": {
+    "status": "NOT_VERIFIED",
+    "last_successfully_applied_update": null,
+    "pending_update_ids": [
+      "UPDATE-0001"
+    ],
+    "reason": "Actual Mac access unavailable; reconcile existing local provenance and worktree before recording applied."
+  },
+  "official_files": {
+    "AI_SPEC.md": {
+      "official_path": "AI_SPEC.md",
+      "local_path": ".agentique-ai/AI_SPEC.md",
+      "git_blob_sha1": "15e1fdb9b3c77091930c7899f29ca0668489c632",
+      "version": "1.3.0"
+    },
+    "AI_CODING.md": {
+      "official_path": "AI_CODING.md",
+      "local_path": ".agentique-ai/AI_CODING.md",
+      "git_blob_sha1": "4e63d9b0a4720424872a89f19dd1cd3034e9018f",
+      "version": "1.0.0"
+    },
+    "AI_REASONING.md": {
+      "official_path": "AI_REASONING.md",
+      "local_path": ".agentique-ai/AI_REASONING.md",
+      "git_blob_sha1": "7932d66e253483521eb541e91401dcdf03d5f41c",
+      "version": "1.0.0"
+    },
+    "AI_OPTIMIZATION.md": {
+      "official_path": "AI_OPTIMIZATION.md",
+      "local_path": ".agentique-ai/AI_OPTIMIZATION.md",
+      "git_blob_sha1": "f54f9db7279fb7a2c8bd060bfbd002f7c0ba9bcb",
+      "version": "1.0.0"
+    },
+    "AI_RESEARCH.md": {
+      "official_path": "AI_RESEARCH.md",
+      "local_path": ".agentique-ai/AI_RESEARCH.md",
+      "git_blob_sha1": "dace03c6a3305d942ba0244f277cadcd852d0cb7",
+      "version": "1.0.0"
+    },
+    "UPDATE.md": {
+      "official_path": "UPDATE.md",
+      "local_path": ".agentique-ai/UPDATE.md",
+      "git_blob_sha1": "d309a999ce6c85024882cce1a10d2849f28543db",
+      "version": "journal-format-1"
+    }
+  },
+  "template_provenance": {
+    "AGENTS.md": {
+      "official_path": "templates/AGENTS.md",
+      "version": "1.3.0",
+      "official_blob_sha1": "0e28bfbce8db20bec0d4edc80d5f5331ecf13925",
+      "migration": "new personalized entry using existing authoritative records"
+    },
+    "PROJECT.md": {
+      "official_path": "templates/PROJECT.md",
+      "version": "1.3.0",
+      "official_blob_sha1": "5144196f0489a9afded5dc3254683e8d99dffa1a",
+      "migration": "new scoped project index; existing canonical files remain normative"
+    }
+  },
+  "preserved_governance": [
+    "CONSTITUTION.md",
+    "laws/LAW_0001_NORDOI_MASTER_LAW.md",
+    "RoadMap.md",
+    "RoadMap_APP_RESEARCH.md",
+    "RoadMap_APP061.md",
+    "Bureau.md",
+    "Bureau_APP_RESEARCH.md",
+    "scripts/roadmap_guardian.py",
+    "scripts/app_research_guardian.py",
+    "scripts/verify_ai_only_continuation.py",
+    "docs/NORDOI_AI_AGENTS_ONLY_DEVELOPMENT_DIRECTIVE_20261121_FR.md"
+  ],
+  "integration_policy": "Reuse active APP-061 draft PR #214. No merge or promotion. Exact-head C20 qualification required. Only explicit adoption paths added to current candidate review allowlist; historical files unchanged.",
+  "host_entry_activation": "NOT_VERIFIED",
+  "runtime_modification": "NONE",
+  "production": "NOT_AUTHORIZED"
+}
