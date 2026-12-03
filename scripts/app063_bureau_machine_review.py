@@ -39,6 +39,7 @@ def main():
          and g["formal_bureau_certification"]=="NOT_CERTIFIED","GATE_CONTRADICTION")
     changed=set(subprocess.check_output(["git","diff","--name-only",PARENT,"HEAD"],cwd=ROOT,text=True).splitlines())
     allowed=set(["examples/apps/app063_portable_authenticated_contradiction_seal_chain_archive/archive_app063.py","examples/apps/app063_portable_authenticated_contradiction_seal_chain_archive/test_app063.py","examples/apps/app063_portable_authenticated_contradiction_seal_chain_archive/demo_app063.py","RoadMap_APP063.md","governance/NORDOI_APP063_PORTABLE_AUTHENTICATED_CONTRADICTION_SEAL_CHAIN_ARCHIVE_V1.json",".github/workflows/nordoi_app063_portable_authenticated_contradiction_seal_chain_archive.yml",".github/workflows/nordoi_app063_bureau_machine.yml","scripts/app063_bureau_machine_review.py"])
+    allowed.update(["governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json","scripts/app_ci_timing_partition.py","docs/APP063_CI_WEIGHTED_PARTITION_CANDIDATE.md"])
     need(changed==allowed,"HISTORICAL_OR_UNEXPECTED_CHANGE")
     need(g["suites_per_os"]==65 and g["max_chain_transitions"]==64 and g["max_decoded_bytes"]==16777216 and g["max_archive_bytes"]==25165824,"GATE_SCOPE")
     adoption=json.loads((ROOT/".agentique-ai/ADOPTION.json").read_text("utf-8"))
@@ -59,6 +60,16 @@ def main():
     for text,clause in checks[a.role]:
         need(clause in text,"CLAUSE_MISSING:"+clause)
         passed.append(clause)
+    if a.role=="VERITY":
+        from scripts.app_ci_timing_partition import partition,read_manifest
+        rows=read_manifest(ROOT/".github/workflows/nordoi_app063_portable_authenticated_contradiction_seal_chain_archive.yml")
+        profile=json.loads((ROOT/"governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json").read_text("utf-8"))
+        need(len(rows)==65 and sum(int(r.rsplit("|",1)[1]) for r in rows)==1382,"MANIFEST")
+        for os_name,count in (("windows-latest",4),("macos-15-intel",3),("macos-15",1),("ubuntu-latest",1)):
+            bins=partition(rows,profile,os_name,count)
+            need(sorted(i for b in bins for i in b)==list(range(1,66)),"EXACT_PARTITION")
+            need(bins==partition(rows,profile,os_name,count),"NONDETERMINISTIC_PARTITION")
+        passed.append("FOUR_EXACT_DETERMINISTIC_PARTITIONS")
     if a.role=="FERRUM":
         tree=ast.parse(source)
         calls=[n for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)]

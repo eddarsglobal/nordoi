@@ -19,7 +19,7 @@ env:
 jobs:
   portable-authenticated-contradiction-seal-chain-archive-four-os:
     runs-on: ${{ matrix.os }}
-    # Windows: four disjoint native shards, joined by a fail-closed evidence gate.
+    # Duration-weighted Windows (4) and Intel (3) shards, each with a strict evidence union.
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 330 || 180 }}
     strategy:
       fail-fast: false
@@ -30,9 +30,12 @@ jobs:
           - {os: windows-latest, shard: 1}
           - {os: windows-latest, shard: 2}
           - {os: windows-latest, shard: 3}
+          - {os: macos-15-intel, shard: 1}
+          - {os: macos-15-intel, shard: 2}
     env:
       SHARD_INDEX: ${{ matrix.shard }}
-      SHARD_COUNT: ${{ matrix.os == 'windows-latest' && 4 || 1 }}
+      SHARD_COUNT: ${{ matrix.os == 'windows-latest' && 4 || matrix.os == 'macos-15-intel' && 3 || 1 }}
+      QUALIFICATION_OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,11 +78,13 @@ jobs:
           full_total=0
           selected=0
           : > "$PROOF/manifest.txt"
+          assignment="$(python -B scripts/app_ci_timing_partition.py --workflow .github/workflows/nordoi_app063_portable_authenticated_contradiction_seal_chain_archive.yml --profile governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json --os "$QUALIFICATION_OS" --count "$SHARD_COUNT" --index "$SHARD_INDEX")"
+          echo "QUALIFICATION_OS=$QUALIFICATION_OS SHARD=$SHARD_INDEX ASSIGNMENT=$assignment"
           while IFS='|' read -r folder script expected; do
             test -n "$folder" || continue
             index=$((index+1))
             full_total=$((full_total+expected))
-            if [ "$(((index-1)%SHARD_COUNT))" -ne "$SHARD_INDEX" ]; then continue; fi
+            if [[ "$assignment" != *"|$index|"* ]]; then continue; fi
             selected=$((selected+1))
             log="$PROOF/suite-$(printf '%02d' "$index")-$script.log"
             python -B -m unittest discover -s "$folder" -p "$script" -v 2>&1 | tee "$log"
@@ -164,10 +169,10 @@ jobs:
           test "$index" -eq 65
           test "$full_total" -eq 1382
           test "$selected" -gt 0
-          if [ "$SHARD_COUNT" -eq 4 ]; then
-            printf '%s\n' "$EXPECTED_HEAD" > "$PROOF/source_sha.txt"
+          printf '%s\n' "$EXPECTED_HEAD" > "$PROOF/source_sha.txt"
+          if [ "$SHARD_COUNT" -gt 1 ]; then
             printf '%s|%s|%s\n' "$SHARD_INDEX" "$selected" "$total" > "$PROOF/shard.txt"
-            echo "APP063_WINDOWS_SHARD=$SHARD_INDEX SUITES=$selected TESTS=$total"
+            echo "APP063_NATIVE_SHARD=$SHARD_INDEX OS=$QUALIFICATION_OS SUITES=$selected TESTS=$total"
           else
           test "$total" -eq 1382
           echo "APP063_SUITE_COUNT=65" | tee "$PROOF/qualification.txt"
@@ -178,7 +183,7 @@ jobs:
           echo "APP063_PRODUCTION=NOT_AUTHORIZED" | tee -a "$PROOF/qualification.txt"
           fi
       - name: Real two-transition portable authenticated contradiction seal chain archive demonstration
-        if: matrix.os != 'windows-latest' || matrix.shard == 0
+        if: matrix.shard == 0
         shell: bash
         run: |
           set -euo pipefail
@@ -189,15 +194,24 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NORDOI_APP063_TRANSFER_${{ matrix.os }}${{ matrix.os == 'windows-latest' && format('-shard-{0}', matrix.shard) || '' }}
+          name: NORDOI_APP063_TRANSFER_${{ matrix.os }}${{ (matrix.os == 'windows-latest' || matrix.os == 'macos-15-intel') && format('-shard-{0}', matrix.shard) || '' }}
           path: ${{ runner.temp }}/NORDOI_APP063_TRANSFER_PROOFS/
           retention-days: 30
           overwrite: true
           if-no-files-found: error
-  windows-evidence-aggregate:
+  sharded-evidence-aggregate:
     needs: portable-authenticated-contradiction-seal-chain-archive-four-os
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, shards: 4, label: WINDOWS}
+          - {os: macos-15-intel, shards: 3, label: MACOS_INTEL}
+    env:
+      QUALIFICATION_OS: ${{ matrix.os }}
+      SHARD_COUNT: ${{ matrix.shards }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -208,36 +222,43 @@ jobs:
           python-version: '3.11'
       - uses: actions/download-artifact@v4
         with:
-          pattern: NORDOI_APP063_TRANSFER_windows-latest-shard-*
-          path: ${{ runner.temp }}/APP063_WINDOWS_SHARDS
-      - name: Verify exact Windows suite union and eight demonstration assertions
+          pattern: NORDOI_APP063_TRANSFER_${{ matrix.os }}-shard-*
+          path: ${{ runner.temp }}/APP063_SHARDS
+      - name: Verify exact sharded suite union and eight demonstration assertions
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          python -B - "$RUNNER_TEMP/APP063_WINDOWS_SHARDS" "$RUNNER_TEMP/APP063_WINDOWS_VERIFIED" <<'PY'
+          python -B - "$RUNNER_TEMP/APP063_SHARDS" "$RUNNER_TEMP/APP063_VERIFIED" <<'PY'
           import json,os,pathlib,re,sys
           root,out=map(pathlib.Path,sys.argv[1:])
+          sys.path.insert(0,"scripts")
+          from app_ci_timing_partition import partition,read_manifest
+          os_name=os.environ["QUALIFICATION_OS"]
+          count=int(os.environ["SHARD_COUNT"])
+          profile=json.loads(pathlib.Path("governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json").read_text(encoding="utf-8"))
           wf=pathlib.Path(".github/workflows/nordoi_app063_portable_authenticated_contradiction_seal_chain_archive.yml").read_text(encoding="utf-8")
           manifest=wf.split("done <<'SUITES'\n",1)[1].split("\n          SUITES",1)[0].splitlines()
           manifest=[line.strip() for line in manifest]
           assert len(manifest)==len(set(manifest))==65
           assert sum(int(x.rsplit("|",1)[1]) for x in manifest)==1382
-          expected_dirs={"NORDOI_APP063_TRANSFER_windows-latest-shard-"+str(i) for i in range(4)}
+          assert read_manifest(".github/workflows/nordoi_app063_portable_authenticated_contradiction_seal_chain_archive.yml")==manifest
+          assignments=partition(manifest,profile,os_name,count)
+          expected_dirs={"NORDOI_APP063_TRANSFER_"+os_name+"-shard-"+str(i) for i in range(count)}
           assert {p.name for p in root.iterdir()}==expected_dirs
           all_rows=[]
-          for i in range(4):
-              p=root/("NORDOI_APP063_TRANSFER_windows-latest-shard-"+str(i))
+          for i in range(count):
+              p=root/("NORDOI_APP063_TRANSFER_"+os_name+"-shard-"+str(i))
               assert p.is_dir() and not p.is_symlink()
               assert (p/"source_sha.txt").read_text().strip()==os.environ["EXPECTED_HEAD"]
               rows=(p/"manifest.txt").read_text().splitlines()
-              assigned=[row for j,row in enumerate(manifest) if j%4==i]
+              assigned=[manifest[j-1] for j in assignments[i]]
               assert rows==assigned,(i,rows,assigned)
               total=sum(int(row.rsplit("|",1)[1]) for row in rows)
               assert (p/"shard.txt").read_text().strip()==f"{i}|{len(rows)}|{total}"
               logs=set()
               for j,row in enumerate(manifest,1):
-                  if (j-1)%4!=i: continue
+                  if j not in assignments[i]: continue
                   _,script,n=row.split("|")
                   name=f"suite-{j:02d}-{script}.log"
                   logs.add(name)
@@ -248,23 +269,23 @@ jobs:
               assert (p/"demo.log").is_file()==(i==0)
               all_rows.extend(rows)
           assert len(all_rows)==len(set(all_rows))==65 and set(all_rows)==set(manifest)
-          p=root/"NORDOI_APP063_TRANSFER_windows-latest-shard-0"
+          p=root/("NORDOI_APP063_TRANSFER_"+os_name+"-shard-0")
           names=("CHAIN_ARCHIVED","DETERMINISTIC_BYTES","EXACT_MEMBERS","DETACHED_REPLAY","EXPECTED_HEAD","MISSING_MEMBER_BLOCKED","SOURCE_PRESERVED_NO_OVERCLAIM","NO_EXECUTION_AUTHORITY")
           claims=["APP063_"+n+"=PASS" for n in names]
           actual=re.findall(r"^APP063_[A-Z_]+=PASS$",(p/"demo.log").read_text(),re.M)
           assert actual==claims
           assert json.loads((p/"APP063_DEMO.json").read_text())["assertions"]==claims
           out.mkdir()
-          (out/"qualification.json").write_text(json.dumps({"source_sha":os.environ["EXPECTED_HEAD"],"os":"windows-latest","shards":4,"suites":65,"tests":1382,"assertions":claims,"status":"PASS","production":"NOT_AUTHORIZED"},indent=2)+"\n")
-          print("APP063_WINDOWS_SHARDS=4")
+          (out/"qualification.json").write_text(json.dumps({"source_sha":os.environ["EXPECTED_HEAD"],"os":os_name,"shards":count,"suites":65,"tests":1382,"assertions":claims,"status":"PASS","production":"NOT_AUTHORIZED"},indent=2)+"\n")
+          print("APP063_NATIVE_SHARDS="+str(count)+" OS="+os_name)
           print("APP063_SUITE_COUNT=65")
           print("APP063_TESTS_PER_OS=1382")
           for claim in claims: print(claim)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: NORDOI_APP063_WINDOWS_VERIFIED
-          path: ${{ runner.temp }}/APP063_WINDOWS_VERIFIED/
+          name: NORDOI_APP063_${{ matrix.label }}_VERIFIED
+          path: ${{ runner.temp }}/APP063_VERIFIED/
           if-no-files-found: error
           retention-days: 30
           overwrite: true
