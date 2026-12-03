@@ -1,0 +1,269 @@
+name: NORDOI APP-062 complete authenticated contradiction seal chain verification
+on:
+  pull_request:
+    paths:
+      - 'examples/apps/app062_verified_authenticated_contradiction_seal_chain/**'
+      - 'governance/NORDOI_APP062_VERIFIED_AUTHENTICATED_CONTRADICTION_SEAL_CHAIN_V1.json'
+      - 'RoadMap_APP062.md'
+      - '.agentique-ai/**'
+      - 'AGENTS.md'
+      - 'PROJECT.md'
+      - 'scripts/app062_bureau_machine_review.py'
+      - '.github/workflows/nordoi_app062_verified_authenticated_contradiction_seal_chain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+  C20_PARENT: d9385577d4e5c7ee4fc967881a01b0e2045d8596
+jobs:
+  authenticated-contradiction-seal-chain-four-os:
+    runs-on: ${{ matrix.os }}
+    # Windows: four disjoint native shards, joined by a fail-closed evidence gate.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 330 || 180 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, ubuntu-latest, windows-latest]
+        shard: [0]
+        include:
+          - {os: windows-latest, shard: 1}
+          - {os: windows-latest, shard: 2}
+          - {os: windows-latest, shard: 3}
+    env:
+      SHARD_INDEX: ${{ matrix.shard }}
+      SHARD_COUNT: ${{ matrix.os == 'windows-latest' && 4 || 1 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Exact APP062 source and APP061 C20 parent with Guardian
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor "$C20_PARENT" HEAD
+          test -z "$(git status --porcelain)"
+          git diff --exit-code "$C20_PARENT" -- src/ Cargo.toml Cargo.lock RoadMap.md Bureau.md scripts/roadmap_guardian.py governance/NORDOI_BUREAU_PLAN_v1.json
+          python -B scripts/roadmap_guardian.py --audit
+          python -B scripts/app_research_guardian.py --audit
+          python -B scripts/verify_ai_only_continuation.py --audit
+      - name: Build authentic NORDOI Rust P2.7 engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --offline --bin nordoi
+      - name: Regression preflight on actual OS for APP022 live witness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B examples/apps/app022_live_freshness_witness/preflight_app022_loopback.py
+      - name: 12 chain verification tests and 1358 prior native APP regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROOF="$RUNNER_TEMP/NORDOI_APP062_TRANSFER_PROOFS"
+          mkdir -p "$PROOF"
+          index=0
+          total=0
+          full_total=0
+          selected=0
+          : > "$PROOF/manifest.txt"
+          while IFS='|' read -r folder script expected; do
+            test -n "$folder" || continue
+            index=$((index+1))
+            full_total=$((full_total+expected))
+            if [ "$(((index-1)%SHARD_COUNT))" -ne "$SHARD_INDEX" ]; then continue; fi
+            selected=$((selected+1))
+            log="$PROOF/suite-$(printf '%02d' "$index")-$script.log"
+            python -B -m unittest discover -s "$folder" -p "$script" -v 2>&1 | tee "$log"
+            python - "$log" "$expected" <<'PY'
+          import pathlib,re,sys
+          log=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          want=int(sys.argv[2])
+          tests=re.findall(r"^Ran (\d+) tests in ",log,re.MULTILINE)
+          assert len(tests)==1 and int(tests[0])==want,(sys.argv[1],tests,want)
+          assert re.search(r"^OK$",log,re.MULTILINE),log[-2000:]
+          assert not re.search(r"^FAILED(?: |$)",log,re.MULTILINE),log[-2000:]
+          PY
+            printf '%s|%s|%s\n' "$folder" "$script" "$expected" >> "$PROOF/manifest.txt"
+            total=$((total+expected))
+          done <<'SUITES'
+          examples/apps/app062_verified_authenticated_contradiction_seal_chain|test_app062.py|12
+          examples/apps/app061_exclusive_authenticated_contradiction_seal_successor|test_app061.py|12
+          examples/apps/app060_authenticated_contradiction_journal_seal|test_app060.py|12
+          examples/apps/app059_authenticated_admission_contradiction_journal|test_app059.py|12
+          examples/apps/app058_exclusive_signed_admission_ack_registry|test_app058.py|12
+          examples/apps/app057_signed_portable_exclusive_admission_evidence|test_app057.py|12
+          examples/apps/app056_portable_exclusive_archive_admission_evidence|test_app056.py|12
+          examples/apps/app055_exclusive_signed_archive_admission|test_app055.py|12
+          examples/apps/app054_signed_portable_exclusive_seal_chain_archive|test_app054.py|12
+          examples/apps/app053_portable_exclusive_seal_chain_archive|test_app053.py|12
+          examples/apps/app052_verified_exclusive_conflict_seal_chain|test_app052.py|12
+          examples/apps/app051_exclusive_conflict_seal_successor|test_app051.py|12
+          examples/apps/app050_conflict_journal_seal|test_app050.py|12
+          examples/apps/app049_admission_conflict_journal|test_app049.py|12
+          examples/apps/app048_sender_admission_ack_registry|test_app048.py|12
+          examples/apps/app047_signed_admission_evidence|test_app047.py|12
+          examples/apps/app046_portable_admission_evidence|test_app046.py|12
+          examples/apps/app045_archive_nonce_admission|test_app045.py|12
+          examples/apps/app044_signed_chain_archive|test_app044.py|12
+          examples/apps/app043_portable_chain_archive|test_app043.py|12
+          examples/apps/app042_verified_seal_chain|test_app042.py|12
+          examples/apps/app041_exclusive_seal_successor|test_app041.py|12
+          examples/apps/app040_journal_seal_continuity|test_app040.py|12
+          examples/apps/app039_conflict_journal_seal|test_app039.py|12
+          examples/apps/app038_signed_conflict_journal|test_app038.py|12
+          examples/apps/app037_sender_ack_registry|test_app037.py|12
+          examples/apps/app036_signed_reception_ack|test_app036.py|12
+          examples/apps/app035_destination_bound_reception|test_app035.py|12
+          examples/apps/app034_reception_forensics|test_app034.py|12
+          examples/apps/app033_local_nonce_consumption|test_app033.py|12
+          examples/apps/app032_signed_evidence_transfer|test_app032.py|12
+          examples/apps/app031_pinned_evidence_transfer|test_app031.py|12
+          examples/apps/app030_verified_reservation_archive|test_app030.py|12
+          examples/apps/app029_reservation_forensics|test_app029.py|12
+          examples/apps/app028_local_exclusive_resume|test_app028.py|12
+          examples/apps/app027_verified_reconstructed_resume|test_app027.py|12
+          examples/apps/app026_verified_checkpoint_reconstruction|test_app026.py|12
+          examples/apps/app025_interrupted_dag_forensics|test_app025.py|24
+          examples/apps/app024_verified_concurrent_resume|test_app024.py|24
+          examples/apps/app023_bounded_concurrent_dag|test_app023.py|24
+          examples/apps/app022_live_freshness_witness|test_app022.py|26
+          examples/apps/app021_authority_rotation|test_app021.py|40
+          examples/apps/app020_signed_head_provenance|test_app020.py|40
+          examples/apps/app019_external_head_pin|test_app019.py|40
+          examples/apps/app018_local_freshness|test_app018.py|40
+          examples/apps/app017_receiver_revocation|test_app017.py|40
+          examples/apps/app016_receiver_trust_policy|test_app016.py|40
+          examples/apps/cert015_bureau_replay|test_cert015_r1.py|20
+          examples/apps/app015_independent_native_replay|test_app015.py|40
+          examples/apps/app014_portable_checkpoint|test_app014.py|40
+          examples/apps/app013_verified_handoff|test_app013.py|40
+          examples/apps/app012_clean_checkpoint|test_app012.py|40
+          examples/apps/app011_verified_resume|test_app011.py|40
+          examples/apps/app010_readonly_dag_audit|test_app010.py|40
+          examples/apps/app009_agent_dag|test_app009.py|40
+          examples/apps/app008_conditional_workflow|test_app008.py|33
+          examples/apps/app007_pinned_replay|test_app007.py|24
+          examples/apps/app006_readonly_audit|test_app006.py|40
+          examples/apps/app005_agent_batch|test_app005.py|40
+          examples/apps/app004_agent_json|test_agent_request.py|40
+          examples/apps/app004_agent_json|test_app004.py|31
+          examples/apps/app003_integrated_quality|test_app003.py|38
+          examples/apps/app002_rule_bundle|test_app002.py|26
+          examples/apps/app001_quality_gate|test_app001.py|16
+          SUITES
+          test "$index" -eq 64
+          test "$full_total" -eq 1370
+          test "$selected" -gt 0
+          if [ "$SHARD_COUNT" -eq 4 ]; then
+            printf '%s\n' "$EXPECTED_HEAD" > "$PROOF/source_sha.txt"
+            printf '%s|%s|%s\n' "$SHARD_INDEX" "$selected" "$total" > "$PROOF/shard.txt"
+            echo "APP062_WINDOWS_SHARD=$SHARD_INDEX SUITES=$selected TESTS=$total"
+          else
+          test "$total" -eq 1370
+          echo "APP062_SUITE_COUNT=64" | tee "$PROOF/qualification.txt"
+          echo "APP062_TESTS_PER_OS=1370" | tee -a "$PROOF/qualification.txt"
+          echo "APP062_NEW_TESTS=12" | tee -a "$PROOF/qualification.txt"
+          echo "APP062_REGRESSIONS=1358" | tee -a "$PROOF/qualification.txt"
+          echo "APP062_UNLOGGED_NATIVE_EFFECTS=BLOCKED" | tee -a "$PROOF/qualification.txt"
+          echo "APP062_PRODUCTION=NOT_AUTHORIZED" | tee -a "$PROOF/qualification.txt"
+          fi
+      - name: Real two-step authenticated contradiction seal chain demonstration
+        if: matrix.os != 'windows-latest' || matrix.shard == 0
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B examples/apps/app062_verified_authenticated_contradiction_seal_chain/demo_app062.py \
+            "$RUNNER_TEMP/NORDOI_APP062_TRANSFER_PROOFS" \
+            2>&1 | tee "$RUNNER_TEMP/NORDOI_APP062_TRANSFER_PROOFS/demo.log"
+      - name: Archive native continuation evidence for Bureau
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NORDOI_APP062_TRANSFER_${{ matrix.os }}${{ matrix.os == 'windows-latest' && format('-shard-{0}', matrix.shard) || '' }}
+          path: ${{ runner.temp }}/NORDOI_APP062_TRANSFER_PROOFS/
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
+  windows-evidence-aggregate:
+    needs: authenticated-contradiction-seal-chain-four-os
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: NORDOI_APP062_TRANSFER_windows-latest-shard-*
+          path: ${{ runner.temp }}/APP062_WINDOWS_SHARDS
+      - name: Verify exact Windows suite union and eight demonstration assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          python -B - "$RUNNER_TEMP/APP062_WINDOWS_SHARDS" "$RUNNER_TEMP/APP062_WINDOWS_VERIFIED" <<'PY'
+          import json,os,pathlib,re,sys
+          root,out=map(pathlib.Path,sys.argv[1:])
+          wf=pathlib.Path(".github/workflows/nordoi_app062_verified_authenticated_contradiction_seal_chain.yml").read_text(encoding="utf-8")
+          manifest=wf.split("done <<'SUITES'\n",1)[1].split("\n          SUITES",1)[0].splitlines()
+          manifest=[line.strip() for line in manifest]
+          assert len(manifest)==len(set(manifest))==64
+          assert sum(int(x.rsplit("|",1)[1]) for x in manifest)==1370
+          expected_dirs={"NORDOI_APP062_TRANSFER_windows-latest-shard-"+str(i) for i in range(4)}
+          assert {p.name for p in root.iterdir()}==expected_dirs
+          all_rows=[]
+          for i in range(4):
+              p=root/("NORDOI_APP062_TRANSFER_windows-latest-shard-"+str(i))
+              assert p.is_dir() and not p.is_symlink()
+              assert (p/"source_sha.txt").read_text().strip()==os.environ["EXPECTED_HEAD"]
+              rows=(p/"manifest.txt").read_text().splitlines()
+              assigned=[row for j,row in enumerate(manifest) if j%4==i]
+              assert rows==assigned,(i,rows,assigned)
+              total=sum(int(row.rsplit("|",1)[1]) for row in rows)
+              assert (p/"shard.txt").read_text().strip()==f"{i}|{len(rows)}|{total}"
+              logs=set()
+              for j,row in enumerate(manifest,1):
+                  if (j-1)%4!=i: continue
+                  _,script,n=row.split("|")
+                  name=f"suite-{j:02d}-{script}.log"
+                  logs.add(name)
+                  raw=(p/name).read_text(encoding="utf-8")
+                  assert re.findall(r"^Ran (\d+) tests in ",raw,re.M)==[n],name
+                  assert re.search(r"^OK$",raw,re.M) and not re.search(r"^FAILED(?: |$)",raw,re.M),name
+              assert {q.name for q in p.glob("suite-*.log")}==logs
+              assert (p/"demo.log").is_file()==(i==0)
+              all_rows.extend(rows)
+          assert len(all_rows)==len(set(all_rows))==64 and set(all_rows)==set(manifest)
+          p=root/"NORDOI_APP062_TRANSFER_windows-latest-shard-0"
+          names=("GENESIS_PIN_VERIFIED","TWO_TRANSITIONS_VERIFIED","EXPECTED_HEAD_VERIFIED","LIVE_HEAD_INVENTORY_VERIFIED","MISSING_DECISION_BLOCKED","READONLY_CHAIN_AUDIT","NO_GLOBAL_OVERCLAIM","NO_EXECUTION_AUTHORITY")
+          claims=["APP062_"+n+"=PASS" for n in names]
+          actual=re.findall(r"^APP062_[A-Z_]+=PASS$",(p/"demo.log").read_text(),re.M)
+          assert actual==claims
+          assert json.loads((p/"APP062_DEMO.json").read_text())["assertions"]==claims
+          out.mkdir()
+          (out/"qualification.json").write_text(json.dumps({"source_sha":os.environ["EXPECTED_HEAD"],"os":"windows-latest","shards":4,"suites":64,"tests":1370,"assertions":claims,"status":"PASS","production":"NOT_AUTHORIZED"},indent=2)+"\n")
+          print("APP062_WINDOWS_SHARDS=4")
+          print("APP062_SUITE_COUNT=64")
+          print("APP062_TESTS_PER_OS=1370")
+          for claim in claims: print(claim)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NORDOI_APP062_WINDOWS_VERIFIED
+          path: ${{ runner.temp }}/APP062_WINDOWS_VERIFIED/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
