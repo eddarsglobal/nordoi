@@ -1,0 +1,20 @@
+{
+  "schema": "NORDOI_APP064_SIGNED_PORTABLE_AUTHENTICATED_CONTRADICTION_SEAL_CHAIN_ARCHIVE_V1",
+  "parent_exact_sha": "91e7b44d3f90e342dec99e78a10fdbdc52d6d7b1",
+  "prior_app_regressions_per_os": 1382,
+  "new_tests_per_os": 12,
+  "total_tests_per_os": 1394,
+  "total_expected_four_os_tests": 5576,
+  "suites_per_os": 66,
+  "demo_assertions_per_os": 8,
+  "ci_native_jobs": 9,
+  "ci_aggregate_jobs": 2,
+  "ci_physical_jobs": 29,
+  "ci_logical_controls": 22,
+  "ci_partition_candidate_sha": "7035b60ef108c2d2a9883624138a66d349b66db3",
+  "formal_bureau_certification": "NOT_CERTIFIED",
+  "r6f": "IN_PROGRESS_UNCERTIFIED",
+  "r6g": "LOCKED_BY_SEQUENCE",
+  "native_admission_gates_unmet": 12,
+  "production": "NOT_AUTHORIZED"
+}
