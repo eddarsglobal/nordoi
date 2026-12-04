@@ -1,0 +1,22 @@
+{
+  "schema": "NORDOI_APP065_EXCLUSIVE_SIGNED_CONTRADICTION_ARCHIVE_ADMISSION_V1",
+  "parent_exact_sha": "34d0ad37b8ecaf0893b84b1f5ec9e495ca74a46c",
+  "adoption_entry_sha": "5e463619a88c53f4a0edde9d210b18613afe538d",
+  "prior_app_regressions_per_os": 1394,
+  "new_tests_per_os": 12,
+  "total_tests_per_os": 1406,
+  "total_expected_four_os_tests": 5624,
+  "suites_per_os": 67,
+  "demo_assertions_per_os": 8,
+  "ci_native_jobs": 9,
+  "ci_aggregate_jobs": 2,
+  "ci_physical_jobs": 29,
+  "ci_logical_controls": 22,
+  "agentique_ai_master_sha": "448fd1ded1616ada4ce6e6fbc1682b5bd9b30e8e",
+  "agentique_ai_update": "UPDATE-0002",
+  "formal_bureau_certification": "NOT_CERTIFIED",
+  "r6f": "IN_PROGRESS_UNCERTIFIED",
+  "r6g": "LOCKED_BY_SEQUENCE",
+  "native_admission_gates_unmet": 12,
+  "production": "NOT_AUTHORIZED"
+}
