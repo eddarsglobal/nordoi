@@ -1,0 +1,298 @@
+name: NORDOI APP-065 exclusive signed contradiction archive admission
+on:
+  pull_request:
+    paths:
+      - 'examples/apps/app065_exclusive_signed_contradiction_archive_admission/**'
+      - 'governance/NORDOI_APP065_EXCLUSIVE_SIGNED_CONTRADICTION_ARCHIVE_ADMISSION_V1.json'
+      - 'RoadMap_APP065.md'
+      - '.agentique-ai/**'
+      - 'scripts/app_ci_timing_partition.py'
+      - 'governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json'
+      - 'AGENTS.md'
+      - 'PROJECT.md'
+      - 'scripts/app065_bureau_machine_review.py'
+      - '.github/workflows/nordoi_app065_exclusive_signed_contradiction_archive_admission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+  C20_PARENT: 34d0ad37b8ecaf0893b84b1f5ec9e495ca74a46c
+  ADOPTION_ENTRY: 5e463619a88c53f4a0edde9d210b18613afe538d
+jobs:
+  exclusive-signed-contradiction-archive-admission-four-os:
+    runs-on: ${{ matrix.os }}
+    # Duration-weighted Windows (4) and Intel (3) shards, each with a strict evidence union.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 330 || 180 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, ubuntu-latest, windows-latest]
+        shard: [0]
+        include:
+          - {os: windows-latest, shard: 1}
+          - {os: windows-latest, shard: 2}
+          - {os: windows-latest, shard: 3}
+          - {os: macos-15-intel, shard: 1}
+          - {os: macos-15-intel, shard: 2}
+    env:
+      SHARD_INDEX: ${{ matrix.shard }}
+      SHARD_COUNT: ${{ matrix.os == 'windows-latest' && 4 || matrix.os == 'macos-15-intel' && 3 || 1 }}
+      QUALIFICATION_OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Exact APP065 source, APP064 C20 parent and UPDATE-0002 entry with Guardian
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git merge-base --is-ancestor "$C20_PARENT" "$ADOPTION_ENTRY"
+          git merge-base --is-ancestor "$ADOPTION_ENTRY" HEAD
+          git diff --exit-code "$ADOPTION_ENTRY" -- .agentique-ai/ AGENTS.md PROJECT.md scripts/app_ci_timing_partition.py governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json
+          test -z "$(git status --porcelain)"
+          git diff --exit-code "$C20_PARENT" -- src/ Cargo.toml Cargo.lock RoadMap.md Bureau.md scripts/roadmap_guardian.py governance/NORDOI_BUREAU_PLAN_v1.json
+          python -B scripts/roadmap_guardian.py --audit
+          python -B scripts/app_research_guardian.py --audit
+          python -B scripts/verify_ai_only_continuation.py --audit
+      - name: Build authentic NORDOI Rust P2.7 engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --offline --bin nordoi
+      - name: Regression preflight on actual OS for APP022 live witness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B examples/apps/app022_live_freshness_witness/preflight_app022_loopback.py
+      - name: 12 exclusive admission tests and 1394 prior native APP regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROOF="$RUNNER_TEMP/NORDOI_APP065_TRANSFER_PROOFS"
+          mkdir -p "$PROOF"
+          index=0
+          total=0
+          full_total=0
+          selected=0
+          : > "$PROOF/manifest.txt"
+          assignment="$(python -B scripts/app_ci_timing_partition.py --workflow .github/workflows/nordoi_app065_exclusive_signed_contradiction_archive_admission.yml --profile governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json --os "$QUALIFICATION_OS" --count "$SHARD_COUNT" --index "$SHARD_INDEX")"
+          echo "QUALIFICATION_OS=$QUALIFICATION_OS SHARD=$SHARD_INDEX ASSIGNMENT=$assignment"
+          while IFS='|' read -r folder script expected; do
+            test -n "$folder" || continue
+            index=$((index+1))
+            full_total=$((full_total+expected))
+            if [[ "$assignment" != *"|$index|"* ]]; then continue; fi
+            selected=$((selected+1))
+            log="$PROOF/suite-$(printf '%02d' "$index")-$script.log"
+            python -B -m unittest discover -s "$folder" -p "$script" -v 2>&1 | tee "$log"
+            python - "$log" "$expected" <<'PY'
+          import pathlib,re,sys
+          log=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          want=int(sys.argv[2])
+          tests=re.findall(r"^Ran (\d+) tests in ",log,re.MULTILINE)
+          assert len(tests)==1 and int(tests[0])==want,(sys.argv[1],tests,want)
+          assert re.search(r"^OK$",log,re.MULTILINE),log[-2000:]
+          assert not re.search(r"^FAILED(?: |$)",log,re.MULTILINE),log[-2000:]
+          PY
+            printf '%s|%s|%s\n' "$folder" "$script" "$expected" >> "$PROOF/manifest.txt"
+            total=$((total+expected))
+          done <<'SUITES'
+          examples/apps/app065_exclusive_signed_contradiction_archive_admission|test_app065.py|12
+          examples/apps/app064_signed_portable_authenticated_contradiction_seal_chain_archive|test_app064.py|12
+          examples/apps/app063_portable_authenticated_contradiction_seal_chain_archive|test_app063.py|12
+          examples/apps/app062_verified_authenticated_contradiction_seal_chain|test_app062.py|12
+          examples/apps/app061_exclusive_authenticated_contradiction_seal_successor|test_app061.py|12
+          examples/apps/app060_authenticated_contradiction_journal_seal|test_app060.py|12
+          examples/apps/app059_authenticated_admission_contradiction_journal|test_app059.py|12
+          examples/apps/app058_exclusive_signed_admission_ack_registry|test_app058.py|12
+          examples/apps/app057_signed_portable_exclusive_admission_evidence|test_app057.py|12
+          examples/apps/app056_portable_exclusive_archive_admission_evidence|test_app056.py|12
+          examples/apps/app055_exclusive_signed_archive_admission|test_app055.py|12
+          examples/apps/app054_signed_portable_exclusive_seal_chain_archive|test_app054.py|12
+          examples/apps/app053_portable_exclusive_seal_chain_archive|test_app053.py|12
+          examples/apps/app052_verified_exclusive_conflict_seal_chain|test_app052.py|12
+          examples/apps/app051_exclusive_conflict_seal_successor|test_app051.py|12
+          examples/apps/app050_conflict_journal_seal|test_app050.py|12
+          examples/apps/app049_admission_conflict_journal|test_app049.py|12
+          examples/apps/app048_sender_admission_ack_registry|test_app048.py|12
+          examples/apps/app047_signed_admission_evidence|test_app047.py|12
+          examples/apps/app046_portable_admission_evidence|test_app046.py|12
+          examples/apps/app045_archive_nonce_admission|test_app045.py|12
+          examples/apps/app044_signed_chain_archive|test_app044.py|12
+          examples/apps/app043_portable_chain_archive|test_app043.py|12
+          examples/apps/app042_verified_seal_chain|test_app042.py|12
+          examples/apps/app041_exclusive_seal_successor|test_app041.py|12
+          examples/apps/app040_journal_seal_continuity|test_app040.py|12
+          examples/apps/app039_conflict_journal_seal|test_app039.py|12
+          examples/apps/app038_signed_conflict_journal|test_app038.py|12
+          examples/apps/app037_sender_ack_registry|test_app037.py|12
+          examples/apps/app036_signed_reception_ack|test_app036.py|12
+          examples/apps/app035_destination_bound_reception|test_app035.py|12
+          examples/apps/app034_reception_forensics|test_app034.py|12
+          examples/apps/app033_local_nonce_consumption|test_app033.py|12
+          examples/apps/app032_signed_evidence_transfer|test_app032.py|12
+          examples/apps/app031_pinned_evidence_transfer|test_app031.py|12
+          examples/apps/app030_verified_reservation_archive|test_app030.py|12
+          examples/apps/app029_reservation_forensics|test_app029.py|12
+          examples/apps/app028_local_exclusive_resume|test_app028.py|12
+          examples/apps/app027_verified_reconstructed_resume|test_app027.py|12
+          examples/apps/app026_verified_checkpoint_reconstruction|test_app026.py|12
+          examples/apps/app025_interrupted_dag_forensics|test_app025.py|24
+          examples/apps/app024_verified_concurrent_resume|test_app024.py|24
+          examples/apps/app023_bounded_concurrent_dag|test_app023.py|24
+          examples/apps/app022_live_freshness_witness|test_app022.py|26
+          examples/apps/app021_authority_rotation|test_app021.py|40
+          examples/apps/app020_signed_head_provenance|test_app020.py|40
+          examples/apps/app019_external_head_pin|test_app019.py|40
+          examples/apps/app018_local_freshness|test_app018.py|40
+          examples/apps/app017_receiver_revocation|test_app017.py|40
+          examples/apps/app016_receiver_trust_policy|test_app016.py|40
+          examples/apps/cert015_bureau_replay|test_cert015_r1.py|20
+          examples/apps/app015_independent_native_replay|test_app015.py|40
+          examples/apps/app014_portable_checkpoint|test_app014.py|40
+          examples/apps/app013_verified_handoff|test_app013.py|40
+          examples/apps/app012_clean_checkpoint|test_app012.py|40
+          examples/apps/app011_verified_resume|test_app011.py|40
+          examples/apps/app010_readonly_dag_audit|test_app010.py|40
+          examples/apps/app009_agent_dag|test_app009.py|40
+          examples/apps/app008_conditional_workflow|test_app008.py|33
+          examples/apps/app007_pinned_replay|test_app007.py|24
+          examples/apps/app006_readonly_audit|test_app006.py|40
+          examples/apps/app005_agent_batch|test_app005.py|40
+          examples/apps/app004_agent_json|test_agent_request.py|40
+          examples/apps/app004_agent_json|test_app004.py|31
+          examples/apps/app003_integrated_quality|test_app003.py|38
+          examples/apps/app002_rule_bundle|test_app002.py|26
+          examples/apps/app001_quality_gate|test_app001.py|16
+          SUITES
+          test "$index" -eq 67
+          test "$full_total" -eq 1406
+          test "$selected" -gt 0
+          printf '%s\n' "$EXPECTED_HEAD" > "$PROOF/source_sha.txt"
+          if [ "$SHARD_COUNT" -gt 1 ]; then
+            printf '%s|%s|%s\n' "$SHARD_INDEX" "$selected" "$total" > "$PROOF/shard.txt"
+            echo "APP065_NATIVE_SHARD=$SHARD_INDEX OS=$QUALIFICATION_OS SUITES=$selected TESTS=$total"
+          else
+          test "$total" -eq 1406
+          echo "APP065_SUITE_COUNT=67" | tee "$PROOF/qualification.txt"
+          echo "APP065_TESTS_PER_OS=1406" | tee -a "$PROOF/qualification.txt"
+          echo "APP065_NEW_TESTS=12" | tee -a "$PROOF/qualification.txt"
+          echo "APP065_REGRESSIONS=1394" | tee -a "$PROOF/qualification.txt"
+          echo "APP065_UNLOGGED_NATIVE_EFFECTS=BLOCKED" | tee -a "$PROOF/qualification.txt"
+          echo "APP065_PRODUCTION=NOT_AUTHORIZED" | tee -a "$PROOF/qualification.txt"
+          fi
+      - name: Real two-transition signed contradiction archive acceptance demonstration
+        if: matrix.shard == 0
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B examples/apps/app065_exclusive_signed_contradiction_archive_admission/demo_app065.py \
+            "$RUNNER_TEMP/NORDOI_APP065_TRANSFER_PROOFS" \
+            2>&1 | tee "$RUNNER_TEMP/NORDOI_APP065_TRANSFER_PROOFS/demo.log"
+      - name: Archive native continuation evidence for Bureau
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NORDOI_APP065_TRANSFER_${{ matrix.os }}${{ (matrix.os == 'windows-latest' || matrix.os == 'macos-15-intel') && format('-shard-{0}', matrix.shard) || '' }}
+          path: ${{ runner.temp }}/NORDOI_APP065_TRANSFER_PROOFS/
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
+  sharded-evidence-aggregate:
+    needs: exclusive-signed-contradiction-archive-admission-four-os
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, shards: 4, label: WINDOWS}
+          - {os: macos-15-intel, shards: 3, label: MACOS_INTEL}
+    env:
+      QUALIFICATION_OS: ${{ matrix.os }}
+      SHARD_COUNT: ${{ matrix.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: NORDOI_APP065_TRANSFER_${{ matrix.os }}-shard-*
+          path: ${{ runner.temp }}/APP065_SHARDS
+      - name: Verify exact sharded suite union and eight demonstration assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          python -B - "$RUNNER_TEMP/APP065_SHARDS" "$RUNNER_TEMP/APP065_VERIFIED" <<'PY'
+          import json,os,pathlib,re,sys
+          root,out=map(pathlib.Path,sys.argv[1:])
+          sys.path.insert(0,"scripts")
+          from app_ci_timing_partition import partition,read_manifest
+          os_name=os.environ["QUALIFICATION_OS"]
+          count=int(os.environ["SHARD_COUNT"])
+          profile=json.loads(pathlib.Path("governance/ci/NORDOI_APP062_TIMING_PROFILE_V1.json").read_text(encoding="utf-8"))
+          wf=pathlib.Path(".github/workflows/nordoi_app065_exclusive_signed_contradiction_archive_admission.yml").read_text(encoding="utf-8")
+          manifest=wf.split("done <<'SUITES'\n",1)[1].split("\n          SUITES",1)[0].splitlines()
+          manifest=[line.strip() for line in manifest]
+          assert len(manifest)==len(set(manifest))==67
+          assert sum(int(x.rsplit("|",1)[1]) for x in manifest)==1406
+          assert read_manifest(".github/workflows/nordoi_app065_exclusive_signed_contradiction_archive_admission.yml")==manifest
+          assignments=partition(manifest,profile,os_name,count)
+          expected_dirs={"NORDOI_APP065_TRANSFER_"+os_name+"-shard-"+str(i) for i in range(count)}
+          assert {p.name for p in root.iterdir()}==expected_dirs
+          all_rows=[]
+          for i in range(count):
+              p=root/("NORDOI_APP065_TRANSFER_"+os_name+"-shard-"+str(i))
+              assert p.is_dir() and not p.is_symlink()
+              assert (p/"source_sha.txt").read_text().strip()==os.environ["EXPECTED_HEAD"]
+              rows=(p/"manifest.txt").read_text().splitlines()
+              assigned=[manifest[j-1] for j in assignments[i]]
+              assert rows==assigned,(i,rows,assigned)
+              total=sum(int(row.rsplit("|",1)[1]) for row in rows)
+              assert (p/"shard.txt").read_text().strip()==f"{i}|{len(rows)}|{total}"
+              logs=set()
+              for j,row in enumerate(manifest,1):
+                  if j not in assignments[i]: continue
+                  _,script,n=row.split("|")
+                  name=f"suite-{j:02d}-{script}.log"
+                  logs.add(name)
+                  raw=(p/name).read_text(encoding="utf-8")
+                  assert re.findall(r"^Ran (\d+) tests in ",raw,re.M)==[n],name
+                  assert re.search(r"^OK$",raw,re.M) and not re.search(r"^FAILED(?: |$)",raw,re.M),name
+              assert {q.name for q in p.glob("suite-*.log")}==logs
+              assert (p/"demo.log").is_file()==(i==0)
+              all_rows.extend(rows)
+          assert len(all_rows)==len(set(all_rows))==67 and set(all_rows)==set(manifest)
+          p=root/("NORDOI_APP065_TRANSFER_"+os_name+"-shard-0")
+          names=("CHALLENGE_BOUND","ARCHIVE_ACCEPTED_ONCE","RECEIPT_VERIFIED","DECISION_PRESERVED","HEAD_PRESERVED","NO_DISTRIBUTED_OVERCLAIM","NO_EXECUTION_AUTHORITY","REPLAY_BLOCKED")
+          claims=["APP065_"+n+"=PASS" for n in names]
+          actual=re.findall(r"^APP065_[A-Z_]+=PASS$",(p/"demo.log").read_text(),re.M)
+          assert actual==claims
+          assert json.loads((p/"APP065_DEMO.json").read_text())["assertions"]==claims
+          out.mkdir()
+          (out/"qualification.json").write_text(json.dumps({"source_sha":os.environ["EXPECTED_HEAD"],"os":os_name,"shards":count,"suites":67,"tests":1406,"assertions":claims,"status":"PASS","production":"NOT_AUTHORIZED"},indent=2)+"\n")
+          print("APP065_NATIVE_SHARDS="+str(count)+" OS="+os_name)
+          print("APP065_SUITE_COUNT=67")
+          print("APP065_TESTS_PER_OS=1406")
+          for claim in claims: print(claim)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NORDOI_APP065_${{ matrix.label }}_VERIFIED
+          path: ${{ runner.temp }}/APP065_VERIFIED/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
