@@ -1,0 +1,381 @@
+{
+  "schema": "AGENTIQUE_AI_CONSUMER_ADOPTION_V1",
+  "project": "NORDOI",
+  "consumer_repository_id": 1402652568,
+  "canonical_remote": "https://github.com/eddarsglobal/nordoi.git",
+  "master": {
+    "repository": "eddarsglobal/AGENTIQUE-AI",
+    "repository_id": 1475905692,
+    "branch": "main",
+    "commit_sha": "398d1da28b1711a67ab4b07dce98967868467f79",
+    "tree_sha": "775c0c98b61c43b2f5dcbe3e1f79f8fbc30381a8",
+    "read_only": true,
+    "distribution_version": "1.3.0"
+  },
+  "adoption_mode": "VERIFIED_REMOTE_INCREMENTAL_ADOPTION_ON_QUALIFIED_RESEARCH_PARENT",
+  "baseline_consumer_commit": "3ad1087454f9dcbbe1020ab2e19f1e62fa7866a3",
+  "exact_c20_parent": "3ad1087454f9dcbbe1020ab2e19f1e62fa7866a3",
+  "authority": "Explicit owner standing authorization, 2026-12-02, for ordinary compatible verified updates within existing permissions",
+  "repository_instance": {
+    "status": "VERIFIED_CONTENT_INCLUDED",
+    "last_included_update": "UPDATE-0003",
+    "applicable_update_ids": [
+      "UPDATE-0001",
+      "UPDATE-0002",
+      "UPDATE-0003"
+    ],
+    "pending_repository_content_ids": []
+  },
+  "local_instance": {
+    "status": "NOT_VERIFIED",
+    "last_successfully_applied_update": null,
+    "pending_update_ids": [
+      "UPDATE-0001",
+      "UPDATE-0002",
+      "UPDATE-0003"
+    ],
+    "reason": "Actual Mac provenance and local worktree not verified; no local application or sync inferred from WEB."
+  },
+  "official_files": {
+    "AI_SPEC.md": {
+      "official_path": "AI_SPEC.md",
+      "local_path": ".agentique-ai/AI_SPEC.md",
+      "git_blob_sha1": "22170cd52e0969d8a03f7b4e99f730f62fc9e32c",
+      "version": "1.5.0"
+    },
+    "AI_CODING.md": {
+      "official_path": "AI_CODING.md",
+      "local_path": ".agentique-ai/AI_CODING.md",
+      "git_blob_sha1": "b0bba6078a2e7f077dc731d45c394409222326c0",
+      "version": "1.1.0"
+    },
+    "AI_REASONING.md": {
+      "official_path": "AI_REASONING.md",
+      "local_path": ".agentique-ai/AI_REASONING.md",
+      "git_blob_sha1": "49c8277b25b0b416b2913acdf9d30d5b3c7f07e7",
+      "version": "1.2.0"
+    },
+    "AI_OPTIMIZATION.md": {
+      "official_path": "AI_OPTIMIZATION.md",
+      "local_path": ".agentique-ai/AI_OPTIMIZATION.md",
+      "git_blob_sha1": "e3f9b31f475bace504e9ab7a0382b86fbadc39ad",
+      "version": "1.1.0"
+    },
+    "AI_RESEARCH.md": {
+      "official_path": "AI_RESEARCH.md",
+      "local_path": ".agentique-ai/AI_RESEARCH.md",
+      "git_blob_sha1": "dace03c6a3305d942ba0244f277cadcd852d0cb7",
+      "version": "1.0.0"
+    },
+    "UPDATE.md": {
+      "official_path": "UPDATE.md",
+      "local_path": ".agentique-ai/UPDATE.md",
+      "git_blob_sha1": "dd5d2f8dea8f2ef41e4a4a7cb721a00c4b4ab506",
+      "version": "journal-format-1"
+    }
+  },
+  "template_provenance": {
+    "AGENTS.md": {
+      "official_path": "templates/AGENTS.md",
+      "version": "1.5.0",
+      "official_blob_sha1": "63850e289b8b386d946e517b9740e1184e5a2eb1",
+      "migration": "Scoped UPDATE-0003 normative clauses migrated; stronger historical rules preserved"
+    },
+    "PROJECT.md": {
+      "official_path": "templates/PROJECT.md",
+      "version": "1.4.0",
+      "official_blob_sha1": "e6768977bcf0265ba12d7bc41558105167602c79",
+      "migration": "Scoped UPDATE-0003 normative clauses migrated; stronger historical rules preserved"
+    }
+  },
+  "preserved_governance": [
+    "CONSTITUTION.md",
+    "laws/LAW_0001_NORDOI_MASTER_LAW.md",
+    "RoadMap.md",
+    "RoadMap_APP_RESEARCH.md",
+    "RoadMap_APP061.md",
+    "Bureau.md",
+    "Bureau_APP_RESEARCH.md",
+    "scripts/roadmap_guardian.py",
+    "scripts/app_research_guardian.py",
+    "scripts/verify_ai_only_continuation.py",
+    "docs/NORDOI_AI_AGENTS_ONLY_DEVELOPMENT_DIRECTIVE_20261121_FR.md",
+    "RoadMap_APP062.md",
+    "RoadMap_APP063.md",
+    "RoadMap_APP064.md",
+    "RoadMap_APP065.md",
+    "RoadMap_APP066.md"
+  ],
+  "integration_policy": "Preserve exact APP066 qualified head and main. Documentary successor only; no cross-SHA C20 claim. Reconcile marginal contribution, draft-chain integration debt and approved RoadMap before next increment; no merge or promotion.",
+  "host_entry_activation": "NOT_VERIFIED",
+  "runtime_modification": "NONE",
+  "production": "NOT_AUTHORIZED",
+  "update_0002": {
+    "previous_master": {
+      "repository": "eddarsglobal/AGENTIQUE-AI",
+      "repository_id": 1475905692,
+      "branch": "main",
+      "commit_sha": "167b667073d825695f889a9fb51a3de57e30ac21",
+      "tree_sha": "dfe6354a1d32e9cd8b81b98e937d2e9f4eb02ece",
+      "read_only": true,
+      "distribution_version": "1.1.0"
+    },
+    "previous_repository_instance": {
+      "status": "VERIFIED_CONTENT_INCLUDED",
+      "last_included_update": "UPDATE-0001",
+      "applicable_update_ids": [
+        "UPDATE-0001"
+      ],
+      "pending_repository_content_ids": []
+    },
+    "previous_official_files": {
+      "AI_SPEC.md": {
+        "official_path": "AI_SPEC.md",
+        "local_path": ".agentique-ai/AI_SPEC.md",
+        "git_blob_sha1": "15e1fdb9b3c77091930c7899f29ca0668489c632",
+        "version": "1.3.0"
+      },
+      "AI_CODING.md": {
+        "official_path": "AI_CODING.md",
+        "local_path": ".agentique-ai/AI_CODING.md",
+        "git_blob_sha1": "4e63d9b0a4720424872a89f19dd1cd3034e9018f",
+        "version": "1.0.0"
+      },
+      "AI_REASONING.md": {
+        "official_path": "AI_REASONING.md",
+        "local_path": ".agentique-ai/AI_REASONING.md",
+        "git_blob_sha1": "7932d66e253483521eb541e91401dcdf03d5f41c",
+        "version": "1.0.0"
+      },
+      "AI_OPTIMIZATION.md": {
+        "official_path": "AI_OPTIMIZATION.md",
+        "local_path": ".agentique-ai/AI_OPTIMIZATION.md",
+        "git_blob_sha1": "f54f9db7279fb7a2c8bd060bfbd002f7c0ba9bcb",
+        "version": "1.0.0"
+      },
+      "AI_RESEARCH.md": {
+        "official_path": "AI_RESEARCH.md",
+        "local_path": ".agentique-ai/AI_RESEARCH.md",
+        "git_blob_sha1": "dace03c6a3305d942ba0244f277cadcd852d0cb7",
+        "version": "1.0.0"
+      },
+      "UPDATE.md": {
+        "official_path": "UPDATE.md",
+        "local_path": ".agentique-ai/UPDATE.md",
+        "git_blob_sha1": "d309a999ce6c85024882cce1a10d2849f28543db",
+        "version": "journal-format-1"
+      }
+    },
+    "previous_template_provenance": {
+      "AGENTS.md": {
+        "official_path": "templates/AGENTS.md",
+        "version": "1.3.0",
+        "official_blob_sha1": "0e28bfbce8db20bec0d4edc80d5f5331ecf13925",
+        "migration": "new personalized entry using existing authoritative records"
+      },
+      "PROJECT.md": {
+        "official_path": "templates/PROJECT.md",
+        "version": "1.3.0",
+        "official_blob_sha1": "5144196f0489a9afded5dc3254683e8d99dffa1a",
+        "migration": "new scoped project index; existing canonical files remain normative"
+      }
+    },
+    "qualified_parent": "34d0ad37b8ecaf0893b84b1f5ec9e495ca74a46c",
+    "technical_decision": "https://github.com/eddarsglobal/nordoi/pull/217#issuecomment-7413365794",
+    "verified_universal_baseline": "6/6 exact predecessor blobs",
+    "changed_universal_files": [
+      "AI_SPEC.md",
+      "AI_CODING.md",
+      "AI_REASONING.md",
+      "AI_OPTIMIZATION.md",
+      "UPDATE.md"
+    ],
+    "unchanged_universal_files": [
+      "AI_RESEARCH.md"
+    ],
+    "template_migrations": [
+      {
+        "official_path": "templates/BUREAU.md",
+        "official_blob_sha1": "21763a2148d26f1854d7c000a10f102f0dfddf12",
+        "version": "1.1.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Preserve frozen canonical Bureau files"
+      },
+      {
+        "official_path": "templates/CONTEXT.md",
+        "official_blob_sha1": "d24b1888ce86d2e38e431b3aee526b02b7dc69c1",
+        "version": "1.1.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Existing operational records, no duplicate template"
+      },
+      {
+        "official_path": "templates/CAPABILITIES.md",
+        "official_blob_sha1": "3520eb2cb4c23495bdce440511d9688d06266d60",
+        "version": "1.1.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Existing operational records, no duplicate template"
+      },
+      {
+        "official_path": "templates/ENVIRONMENT.md",
+        "official_blob_sha1": "59afb2195e95b6b59708ce72767ad563da85c0b8",
+        "version": "1.1.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Existing operational records, no duplicate template"
+      },
+      {
+        "official_path": "templates/TESTING.md",
+        "official_blob_sha1": "62ad04b17b3bc149540c1d3ec7b0ac1bb559ec23",
+        "version": "1.1.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Existing verification section; no standalone template or extra suite"
+      }
+    ],
+    "optional_not_instantiated": [
+      "STATE.md"
+    ],
+    "master_index_only": [
+      "README.md"
+    ],
+    "runtime_modification": "NONE",
+    "historical_tests_repeated": "NONE",
+    "local_application": "NOT_VERIFIED"
+  },
+  "update_0003": {
+    "previous_master": {
+      "repository": "eddarsglobal/AGENTIQUE-AI",
+      "repository_id": 1475905692,
+      "branch": "main",
+      "commit_sha": "448fd1ded1616ada4ce6e6fbc1682b5bd9b30e8e",
+      "tree_sha": "4473346d955dd8ca502e99ed2dbc5520d351d0ef",
+      "read_only": true,
+      "distribution_version": "1.2.0"
+    },
+    "previous_repository_instance": {
+      "status": "VERIFIED_CONTENT_INCLUDED",
+      "last_included_update": "UPDATE-0002",
+      "applicable_update_ids": [
+        "UPDATE-0001",
+        "UPDATE-0002"
+      ],
+      "pending_repository_content_ids": []
+    },
+    "previous_official_files": {
+      "AI_SPEC.md": {
+        "official_path": "AI_SPEC.md",
+        "local_path": ".agentique-ai/AI_SPEC.md",
+        "git_blob_sha1": "af712ca888719846548875f81f48c99be180abe5",
+        "version": "1.4.0"
+      },
+      "AI_CODING.md": {
+        "official_path": "AI_CODING.md",
+        "local_path": ".agentique-ai/AI_CODING.md",
+        "git_blob_sha1": "b0bba6078a2e7f077dc731d45c394409222326c0",
+        "version": "1.1.0"
+      },
+      "AI_REASONING.md": {
+        "official_path": "AI_REASONING.md",
+        "local_path": ".agentique-ai/AI_REASONING.md",
+        "git_blob_sha1": "66d57c2fbfb9f6e58fa5427633f311ce333acee8",
+        "version": "1.1.0"
+      },
+      "AI_OPTIMIZATION.md": {
+        "official_path": "AI_OPTIMIZATION.md",
+        "local_path": ".agentique-ai/AI_OPTIMIZATION.md",
+        "git_blob_sha1": "e3f9b31f475bace504e9ab7a0382b86fbadc39ad",
+        "version": "1.1.0"
+      },
+      "AI_RESEARCH.md": {
+        "official_path": "AI_RESEARCH.md",
+        "local_path": ".agentique-ai/AI_RESEARCH.md",
+        "git_blob_sha1": "dace03c6a3305d942ba0244f277cadcd852d0cb7",
+        "version": "1.0.0"
+      },
+      "UPDATE.md": {
+        "official_path": "UPDATE.md",
+        "local_path": ".agentique-ai/UPDATE.md",
+        "git_blob_sha1": "55570bf8194731e9683699cb4e909862c729b3b7",
+        "version": "journal-format-1"
+      }
+    },
+    "previous_template_provenance": {
+      "AGENTS.md": {
+        "official_path": "templates/AGENTS.md",
+        "version": "1.4.0",
+        "official_blob_sha1": "eab68d2b4022f40225d68ed45abe16dc263d9d01",
+        "migration": "Scoped adaptive execution paragraph and version references migrated; compatible mapped clauses below. Preserve stronger NORDOI instructions."
+      },
+      "PROJECT.md": {
+        "official_path": "templates/PROJECT.md",
+        "version": "1.3.0",
+        "official_blob_sha1": "5144196f0489a9afded5dc3254683e8d99dffa1a",
+        "migration": "Preserve unchanged official template v1.3.0; refresh stale project entry baseline and index compatible policy."
+      }
+    },
+    "qualified_parent": "3ad1087454f9dcbbe1020ab2e19f1e62fa7866a3",
+    "technical_decision": "https://github.com/eddarsglobal/nordoi/pull/219#issuecomment-7434381652",
+    "verified_universal_baseline": "6/6 exact predecessor blob identities",
+    "changed_universal_files": [
+      "AI_SPEC.md",
+      "AI_REASONING.md",
+      "UPDATE.md"
+    ],
+    "unchanged_universal_files": [
+      "AI_CODING.md",
+      "AI_OPTIMIZATION.md",
+      "AI_RESEARCH.md"
+    ],
+    "template_migrations": [
+      {
+        "official_path": "templates/AGENTS.md",
+        "official_blob_sha1": "63850e289b8b386d946e517b9740e1184e5a2eb1",
+        "version": "1.5.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Preserve canonical historical governance and use existing equivalent entry and qualification records"
+      },
+      {
+        "official_path": "templates/PROJECT.md",
+        "official_blob_sha1": "e6768977bcf0265ba12d7bc41558105167602c79",
+        "version": "1.4.0",
+        "mapped_into": "PROJECT.md",
+        "reason": "Preserve canonical historical governance and use existing equivalent entry and qualification records"
+      },
+      {
+        "official_path": "templates/BUREAU.md",
+        "official_blob_sha1": "dd8cf947870220968eb160ef1e4c39a16e390c65",
+        "version": "1.2.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Preserve canonical historical governance and use existing equivalent entry and qualification records"
+      },
+      {
+        "official_path": "templates/CONTEXT.md",
+        "official_blob_sha1": "cc6f54f816fecd0cd06df72fd29f99cf42e07df0",
+        "version": "1.2.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Preserve canonical historical governance and use existing equivalent entry and qualification records"
+      },
+      {
+        "official_path": "templates/RoadMapGuardian.md",
+        "official_blob_sha1": "e9b0fae99a347bb1494873a96259dd0c6f73397b",
+        "version": "1.1.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Preserve canonical historical governance and use existing equivalent entry and qualification records"
+      },
+      {
+        "official_path": "templates/TESTING.md",
+        "official_blob_sha1": "baa976e7c1e8d8109e450daee55909e17e0e6328",
+        "version": "1.2.0",
+        "mapped_into": "AGENTS.md",
+        "reason": "Preserve canonical historical governance and use existing equivalent entry and qualification records"
+      }
+    ],
+    "host_automatic_discovery": "NOT_VERIFIED",
+    "actual_explicit_retrieval": "OBSERVED_IN_CURRENT_CHAT",
+    "application": "OBSERVED_SCOPED_ONLY: exact C20 consolidation, preserved prior successful runs, separate certification denied, proactive integration-debt finding before APP067",
+    "behavioral_qualification": "NOT_VERIFIED",
+    "technical_enforcement": "NOT_VERIFIED",
+    "evaluator": "IMPLEMENTING_AGENT_NOT_INDEPENDENT",
+    "separate_bureau_execution": "NOT_EXECUTED",
+    "historical_tests_repeated": "NONE",
+    "runtime_modification": "NONE"
+  }
+}
