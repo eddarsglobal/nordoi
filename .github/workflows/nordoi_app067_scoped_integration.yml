@@ -26,7 +26,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15, ubuntu-latest, windows-latest]
+        include:
+          - os: macos-15-intel
+            python: '3.12.10'
+            arch: x64
+          - os: macos-15
+            python: '3.12.10'
+            arch: arm64
+          - os: ubuntu-latest
+            python: '3.12.16'
+            arch: x64
+          - os: windows-latest
+            python: '3.12.10'
+            arch: x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -42,7 +54,8 @@ jobs:
           components: rustfmt, clippy
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12.12'
+          python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.arch }}
       - name: Exact source and protected controls
         shell: bash
         run: |
