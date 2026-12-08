@@ -4,7 +4,7 @@
 use super::agent_request::RequestCursor as Cursor;
 use super::*;
 #[path = "../../effect_audit/hash.rs"]
-mod hash;
+pub(super) mod hash;
 
 const PLAN_LIMIT: usize = 32768;
 const ENGINE_LIMIT: usize = 134217728;

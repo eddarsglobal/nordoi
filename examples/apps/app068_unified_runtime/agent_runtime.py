@@ -42,6 +42,61 @@ ROUTES = {
     "restore-replay": ("app015_independent_native_replay/replay_app015.py", "restore-replay", PORTABLE + RESTORE + NATIVE, "explicit restore root"),
     "resume-replay": ("app015_independent_native_replay/replay_app015.py", "resume-replay", PORTABLE + RESTORE + NATIVE, "explicit restore root"),
 }
+
+# APP-069 R2: explicit trust namespace. The original ROUTES and catalog are
+# unchanged. No inference, fallback, signing, or privilege elevation.
+TRUST_ROUTES = {}
+_TRUST_SCRIPTS = {
+    "policy": "app016_receiver_trust_policy/receiver_app016.py",
+    "roster": "app017_receiver_revocation/roster_app017.py",
+    "freshness": "app018_local_freshness/freshness_app018.py",
+    "head": "app019_external_head_pin/receiver_app019.py",
+    "signed": "app020_signed_head_provenance/receiver_app020.py",
+}
+_POLICY = ("receiver-policy", "expected-policy-sha256", "portable-dir")
+_ROSTER = ("receiver-roster", "expected-roster-sha256", "receiver-minimum-generation")
+_ANCHOR = ("anchor-root",)
+_HEAD = _ANCHOR + ("expected-head-sha256",)
+_PACKAGE = ("receiver-roster", "receiver-policy", "portable-dir")
+_IDENTITY = _ANCHOR + ("authority-id", "receiver-id")
+_SIGNED = _IDENTITY + ("trusted-public-key", "expected-public-key-sha256",
+                      "signed-statement", "detached-signature",
+                      "minimum-sequence", "minimum-generation")
+def _trust_route(tier, action, flags, effects):
+    TRUST_ROUTES[tier + "-" + action] = (_TRUST_SCRIPTS[tier], action, flags, effects)
+
+for _tier, _flags in (
+    ("policy", _POLICY),
+    ("roster", _ROSTER + ("receiver-policy", "portable-dir")),
+    ("freshness", _ANCHOR + _PACKAGE),
+    ("head", _HEAD + _PACKAGE),
+    ("signed", _SIGNED + _PACKAGE),
+):
+    for _action in ("inspect", "verify", "restore", "resume"):
+        _required = _flags
+        _effect = "inspection; no native execution"
+        if _action != "inspect":
+            _required += ("engine", "source-root")
+            _effect = "temporary pinned native replay"
+        if _action in ("restore", "resume"):
+            _required += ("restore-root",)
+            _effect = "explicit destination; delegated trust checks and native effects"
+        _trust_route(_tier, _action, _required, _effect)
+for _tier, _flags in (("roster", _ROSTER), ("freshness", _ANCHOR),
+                      ("head", _HEAD), ("signed", _SIGNED)):
+    _trust_route(_tier, "status", _flags, "status; no native execution")
+for _action in ("bootstrap", "advance"):
+    _trust_route("freshness", _action, _ANCHOR + _ROSTER, "explicit local journal mutation")
+    _trust_route("head", _action, (_ANCHOR if _action == "bootstrap" else _HEAD) + _ROSTER,
+                 "explicit local journal mutation; output pin candidate")
+_trust_route("head", "capture", _ANCHOR, "unauthenticated pin candidate only")
+_trust_route("signed", "propose", _IDENTITY, "unsigned statement candidate only")
+
+# APP069 R4: explicit receiver-authorized restore and native suffix.
+TRUST_ROUTES["signed-continue"] = ("app069_signed_continuation/signed_continue.py", "continue",
+    _SIGNED + _PACKAGE + ("engine", "source-root", "restore-root", "expected-engine-sha256"),
+    "explicit fresh destination; signed restore and audited native suffix; no retry")
+
 SCHEMA = "NORDOI_AGENT_RUNTIME_DISPATCH_V1"
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":")), flush=True)
@@ -120,12 +175,28 @@ def main(argv=None):
               "output": "DELEGATED_JSON_OR_JSONL_UNCHANGED",
               "native_backend": {"selection":"--backend native before operation","operations":native_flags,"fallback":"NONE","resume_audit":"APP010_READ_ONLY"}})
         return 0
+    if args == ["trust-catalog"]:
+        emit({"schema": "NORDOI_AGENT_TRUST_CATALOG_V1", "status": "CATALOG",
+              "authority": "EXPLICIT_TRUSTED_RECEIVER_ARGUMENTS_ONLY",
+              "selection": "trust <operation>", "fallback": "NONE",
+              "external_key_custody": "NOT_PROVEN",
+              "production": "NOT_AUTHORIZED",
+              "operations": [{"name": name, "required_flags": ["--"+f for f in route[2]],
+                              "effects": route[3]} for name, route in sorted(TRUST_ROUTES.items())],
+              "output": "DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
     native = args[:2] == ["--backend","native"]
     if native:
         args=args[2:]
-    if not args or args[0] not in ROUTES:
+    trust = bool(args and args[0] == "trust")
+    if trust:
+        if native:
+            return refuse("NATIVE_TRUST_NOT_ADMITTED")
+        args = args[1:]
+    routes = TRUST_ROUTES if trust else ROUTES
+    if not args or args[0] not in routes:
         return refuse("UNKNOWN_OPERATION")
-    script, action, required, _ = ROUTES[args[0]]
+    script, action, required, _ = routes[args[0]]
     if native and args[0] not in NATIVE_ROUTES:
         return refuse("NATIVE_OPERATION_NOT_ADMITTED")
     if native and args[0]=="dag":
@@ -144,6 +215,10 @@ def main(argv=None):
             return refuse("INVALID_PIN_FORMAT")
         if name == "stop-after" and re.fullmatch(r"[1-7]", value) is None:
             return refuse("INVALID_CHECKPOINT_BOUND")
+        if trust and name in ("receiver-minimum-generation", "minimum-generation", "minimum-sequence"):
+            bound = 128 if name == "minimum-sequence" else 1000000
+            if re.fullmatch(r"[1-9][0-9]{0,6}", value) is None or int(value) > bound:
+                return refuse("INVALID_TRUST_FLOOR")
         supplied[name] = value
     if set(supplied) != set(required):
         return refuse("MISSING_REQUIRED_FLAG")

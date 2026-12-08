@@ -4,6 +4,8 @@ mod agent_batch;
 mod agent_dag;
 #[path = "nordoi/agent_request.rs"]
 mod agent_request;
+#[path = "nordoi/agent_trust.rs"]
+mod agent_trust;
 #[path = "nordoi/app002_bridge.rs"]
 mod app002_bridge;
 #[path = "nordoi/app003.rs"]
@@ -352,6 +354,10 @@ fn run() -> u8 {
             }
         };
         return run_conformance_g01_cli(json);
+    }
+
+    if command.as_ref() == "agent-trust" {
+        return agent_trust::run_cli(&arguments);
     }
 
     if command.as_ref() == "agent-runtime" {
