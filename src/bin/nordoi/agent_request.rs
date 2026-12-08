@@ -16,13 +16,13 @@ use super::*;
 const MAX_APP004_REQUEST_BYTES: u64 = 4096;
 const REQUEST_SCHEMA_V1: &str = "NORDOI_AGENT_REQUEST_V1";
 
-struct RequestCursor<'a> {
+pub(super) struct RequestCursor<'a> {
     input: &'a str,
     pos: usize,
 }
 
 impl<'a> RequestCursor<'a> {
-    fn new(input: &'a str) -> Self {
+    pub(super) fn new(input: &'a str) -> Self {
         Self { input, pos: 0 }
     }
 
@@ -30,17 +30,17 @@ impl<'a> RequestCursor<'a> {
         self.input.as_bytes()
     }
 
-    fn peek(&self) -> Option<u8> {
+    pub(super) fn peek(&self) -> Option<u8> {
         self.bytes().get(self.pos).copied()
     }
 
-    fn whitespace(&mut self) {
+    pub(super) fn whitespace(&mut self) {
         while matches!(self.peek(), Some(b' ' | b'\n' | b'\r' | b'\t')) {
             self.pos += 1;
         }
     }
 
-    fn take(&mut self, wanted: u8) -> bool {
+    pub(super) fn take(&mut self, wanted: u8) -> bool {
         if self.peek() == Some(wanted) {
             self.pos += 1;
             true
@@ -65,7 +65,7 @@ impl<'a> RequestCursor<'a> {
         Ok(number)
     }
 
-    fn quoted_string(&mut self) -> Result<String, &'static str> {
+    pub(super) fn quoted_string(&mut self) -> Result<String, &'static str> {
         if !self.take(b'"') {
             return Err("INVALID_REQUEST_JSON");
         }
@@ -123,7 +123,7 @@ impl<'a> RequestCursor<'a> {
         }
     }
 
-    fn u32_number(&mut self) -> Result<u32, &'static str> {
+    pub(super) fn u32_number(&mut self) -> Result<u32, &'static str> {
         let begin = self.pos;
         match self.peek() {
             Some(b'0') => self.pos += 1,

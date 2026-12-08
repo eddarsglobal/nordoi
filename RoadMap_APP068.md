@@ -1,0 +1,7 @@
+# APP-068 — Scoped integration candidate (proposal, not admitted)
+
+Parent: `230436ad00d4244a3524b590e8f3d1da2e6e0b85` (APP-067 MAIN). MASTER reference: `398d1da28b1711a67ab4b07dce98967868467f79`, UPDATE-0003.
+
+Local research R1–R4-FIX2 reported 397 + 30 + 20 + 18 + 6 + 13 = 484 acquired checks on successive candidates. FIX2 measured equivalent outputs, 29.36% lower median time versus its local historical path (five paired runs, four jobs each), three native operations and 17 catalog contracts. These are historical local evidence, not this commit's C20 result. The exact candidate combines 32 qualified U02 historical blobs, the native CLI, the unified interface, portable tests and C20 supplement. Rust formatting and explicitly scoped portability/CLI documentation changes may be necessary for integration; no new cryptographic implementation, weakened checks or Guardian modification.
+
+R5: prepare and qualify exact candidate on macOS Intel, Apple Silicon, Linux, Windows. Existing APP067 C20 and ordinary repository Test Gate must also pass at the same head. Missing, failed or skipped required tests block completion. No release, no native admission, no MAIN merge by this proposal. Historical R6F remains IN_PROGRESS_UNCERTIFIED; R6G LOCKED_BY_SEQUENCE; twelve external gates UNMET. Actual Bureau separate review NOT_EXECUTED. R6 technical integration only after exact C20 and the applicable authority. This document does not modify frozen RoadMaps, Bureau, Guardian or MASTER.

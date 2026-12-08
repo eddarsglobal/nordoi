@@ -375,7 +375,7 @@ pub(super) fn run_app003_integrated_cli(
     key_code: u32,
     grant: Option<&Path>,
 ) -> u8 {
-    run_app003_integrated_inner(source_root, entry_module, key_code, grant, false)
+    run_app003_integrated_inner(source_root, entry_module, key_code, grant, false, None)
 }
 
 /// APP-004 machine-oriented native CLI. On success, stdout is exactly one
@@ -388,7 +388,7 @@ pub(super) fn run_app004_agent_json_cli(
     key_code: u32,
     grant: Option<&Path>,
 ) -> u8 {
-    let exit = run_app003_integrated_inner(source_root, entry_module, key_code, grant, true);
+    let exit = run_app003_integrated_inner(source_root, entry_module, key_code, grant, true, None);
     if exit != EXIT_OK {
         return emit_app004_error(exit, "NATIVE_OPERATION_FAILED");
     }
@@ -412,12 +412,35 @@ pub(super) fn emit_app004_error(exit: u8, error_code: &str) -> u8 {
     }
 }
 
+/// Capture the authentic APP004 receipt for the research DAG executor.
+pub(super) fn capture_agent_bundle(
+    source_root: &Path,
+    key_code: u32,
+    grant: &Path,
+) -> Result<(u8, String), u8> {
+    let mut result = None;
+    let exit = run_app003_integrated_inner(
+        source_root,
+        "app.main",
+        key_code,
+        Some(grant),
+        true,
+        Some(&mut result),
+    );
+    if exit == EXIT_OK {
+        result.ok_or(EXIT_RUNTIME)
+    } else {
+        Err(exit)
+    }
+}
+
 fn run_app003_integrated_inner(
     source_root: &Path,
     entry_module: &str,
     key_code: u32,
     grant: Option<&Path>,
     agent_json: bool,
+    capture: Option<&mut Option<(u8, String)>>,
 ) -> u8 {
     // Fail closed before source processing, module computation and any file
     // creation. The user grants a specific host directory explicitly.
@@ -568,6 +591,41 @@ fn run_app003_integrated_inner(
             hex_bytes(rule.canonical_v13_receipt_bytes()),
             receipt.receipt_sha256_hex(),
         );
+        if let Some(slot) = capture {
+            // The DAG profile is intentionally restricted to APP003's exact
+            // two-file quality bundle; verify actual published bytes before
+            // forwarding a COMMITTED event. Failure after effects is unknown.
+            if rule.plan().module_count() != 2
+                || receipt.bundle_name() != "quality-decision"
+                || capabilities.len() != 2
+                || receipt.files().len() != 2
+                || result.len() > 262_144
+            {
+                return EXIT_RUNTIME;
+            }
+            let bundle = output_dir.join("quality-decision");
+            if !agent_dag::exact_names(output_dir, &["quality-decision"])
+                || !agent_dag::exact_names(&bundle, &["decision.txt", "report.txt"])
+            {
+                return EXIT_RUNTIME;
+            }
+            let mut seen = BTreeSet::new();
+            for file in receipt.files() {
+                let name = file.file_name();
+                if !matches!(name, "decision.txt" | "report.txt")
+                    || !seen.insert(name)
+                    || file.output().len() != file.output_bytes()
+                    || agent_dag::bounded_file(&bundle.join(name), 65_536)
+                        .ok()
+                        .as_deref()
+                        != Some(file.output().as_bytes())
+                {
+                    return EXIT_RUNTIME;
+                }
+            }
+            *slot = Some((decision, result));
+            return EXIT_OK;
+        }
         return match write_stdout(result.as_bytes()) {
             Ok(()) => EXIT_OK,
             Err(error) => {

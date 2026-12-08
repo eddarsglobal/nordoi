@@ -1,0 +1,5 @@
+# APP-068-R3 native DAG research pilot
+
+`nordoi agent-dag-native <plan> <source-root> --grant-output-dir <dir> --expected-engine-sha256 <hex> --expected-source-sha256 <hex> --expected-plan-sha256 <hex> [--stop-after <n>]`
+
+Native strict DAG V1 admission, sequential gating, actual in-process APP004 effects and receipts; no Python or child process in this execution path. Explicit caller-owned pins and empty disjoint output root. A voluntary checkpoint emits only the prefix. Existing APP010/011 can audit and resume it. Successful event objects target APP009/012 compatibility; byte ordering is not claimed identical; the native error envelope is deliberately distinct and is not yet a substitute for historical error contracts. This pilot adds no OS sandbox, concurrent-host resistance, trusted pin provenance, power-loss durability, global rollback, production authority or certification. R2's 17 operation facade remains unchanged; do not silently replace any route pending parity review. Python remains the independent audit/test/reference layer. No claimed performance speedup without measurements.

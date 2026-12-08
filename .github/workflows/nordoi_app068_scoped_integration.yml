@@ -1,0 +1,78 @@
+name: NORDOI APP-068 scoped integration C20
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/nordoi_app068_scoped_integration.yml'
+      - 'src/bin/nordoi.rs'
+      - 'src/bin/nordoi/**'
+      - 'examples/apps/app00[6-9]*/**'
+      - 'examples/apps/app01[0-5]*/**'
+      - 'examples/apps/cert015*/**'
+      - 'examples/apps/app068*/**'
+      - 'scripts/qualify_app068_c20.py'
+      - 'RoadMap_APP068.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+  CARGO_NET_OFFLINE: 'true'
+  CARGO_INCREMENTAL: '0'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  exact-head-app068:
+    name: APP068 C20 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            python: '3.12.10'
+            arch: x64
+          - os: macos-15
+            python: '3.12.10'
+            arch: arm64
+          - os: ubuntu-latest
+            python: '3.12.16'
+            arch: x64
+          - os: windows-latest
+            python: '3.12.10'
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - name: Preserve LF source bytes on ephemeral runner
+        shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.arch }}
+      - name: Exact candidate and offline native builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          cargo generate-lockfile --offline
+          cargo build --offline --locked --bin nordoi
+          cargo build --release --offline --locked --bin nordoi
+      - name: U02 and APP068 exact-head regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B scripts/qualify_app068_c20.py
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"

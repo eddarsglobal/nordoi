@@ -1,5 +1,7 @@
 #[path = "nordoi/agent_batch.rs"]
 mod agent_batch;
+#[path = "nordoi/agent_dag.rs"]
+mod agent_dag;
 #[path = "nordoi/agent_request.rs"]
 mod agent_request;
 #[path = "nordoi/app002_bridge.rs"]
@@ -111,6 +113,7 @@ Usage:\n\
   nordoi agent-bundle-json <source-root> <entry-module> <key-code> --grant-output-dir <dir>\n\
   nordoi agent-request-json <source-root> <entry-module> --grant-output-dir <dir>  # reads JSON stdin\n\
   nordoi agent-batch-jsonl <source-root> <entry-module> --grant-output-dir <dir>  # reads up to 8 JSONL requests\n\
+  nordoi agent-dag-native <plan> <source-root> --grant-output-dir <dir> --expected-engine-sha256 <hex> --expected-source-sha256 <hex> --expected-plan-sha256 <hex> [--stop-after <n>]\n\
   nordoi conformance [--json]\n\
   nordoi package-info <package.npkg>\n\
   nordoi bindings <path|->\n\
@@ -349,6 +352,14 @@ fn run() -> u8 {
             }
         };
         return run_conformance_g01_cli(json);
+    }
+
+    if command.as_ref() == "agent-runtime" {
+        return agent_dag::run_runtime_cli(&arguments);
+    }
+
+    if command.as_ref() == "agent-dag-native" {
+        return agent_dag::run_cli(&arguments);
     }
 
     if command.as_ref() == "agent-batch-jsonl" {
