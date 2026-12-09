@@ -97,6 +97,48 @@ TRUST_ROUTES["signed-continue"] = ("app069_signed_continuation/signed_continue.p
     _SIGNED + _PACKAGE + ("engine", "source-root", "restore-root", "expected-engine-sha256"),
     "explicit fresh destination; signed restore and audited native suffix; no retry")
 
+# APP070 R2: additive versioned lifecycle namespace. Keep both historical
+# catalogs byte-for-byte unchanged. No inferred keys, no automatic fallback.
+LIFECYCLE_ROUTES = {}
+_LIFECYCLE = _ANCHOR + ("authority-chain-file", "expected-chain-sha256",
+    "expected-root-key-sha256", "authority-id", "receiver-id", "minimum-epoch", "minimum-sequence",
+    "minimum-generation", "signed-statement", "detached-signature")
+_LIVE = ("witness-url", "witness-public-key", "expected-witness-key-sha256",
+    "minimum-witness-counter")
+for _tier, _script, _flags in (
+    ("authority", "app021_authority_rotation/receiver_app021.py", _LIFECYCLE),
+    ("live", "app022_live_freshness_witness/receiver_app022.py", _LIFECYCLE + _LIVE),
+):
+    for _action in ("status", "inspect", "verify", "restore", "resume"):
+        _required = _flags
+        _effect = "status; no native execution"
+        if _action != "status":
+            _required += _PACKAGE
+            _effect = "inspection; no native execution"
+        if _action in ("verify", "restore", "resume"):
+            _required += ("engine", "source-root")
+            _effect = "temporary pinned native replay"
+        if _action in ("restore", "resume"):
+            _required += ("restore-root",)
+            _effect = "explicit destination; revalidation before native effects"
+        if _tier == "live":
+            _effect += "; explicit loopback live witness"
+        LIFECYCLE_ROUTES[_tier+"-"+_action] = (_script, _action, _required, _effect)
+
+# APP070 R3: explicit concurrent and forensic contracts over recovered U04.
+# The sequential native path, legacy and trust catalogs remain unchanged.
+RECOVERY_ROUTES = {
+    "concurrent-dag": ("app023_bounded_concurrent_dag/run_app023.py", "",
+        PLAN + NATIVE + GRANT + PLAN_PIN + ("max-in-flight",),
+        "explicit empty destination; pinned plan; one or two real Rust workers"),
+    "concurrent-resume": ("app024_verified_concurrent_resume/run_app024.py", "",
+        PORTABLE + RESTORE + NATIVE + ("max-in-flight",),
+        "explicit restored root; verified missing suffix only"),
+    "audit-interruption": ("app025_interrupted_dag_forensics/audit_app025.py", "",
+        PORTABLE + RESTORE + ("suffix-events", "expected-suffix-sha256"),
+        "read-only recovery classification; no native execution or retry"),
+}
+
 SCHEMA = "NORDOI_AGENT_RUNTIME_DISPATCH_V1"
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":")), flush=True)
@@ -185,15 +227,41 @@ def main(argv=None):
                               "effects": route[3]} for name, route in sorted(TRUST_ROUTES.items())],
               "output": "DELEGATED_JSON_OR_JSONL_UNCHANGED"})
         return 0
+    if args == ["trust-lifecycle-catalog"]:
+        emit({"schema":"NORDOI_AGENT_TRUST_LIFECYCLE_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_RECEIVER_ARGUMENTS_ONLY",
+              "selection":"trust-lifecycle <operation>","fallback":"NONE",
+              "external_key_custody":"NOT_PROVEN","global_antirollback":"NOT_PROVEN",
+              "production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(LIFECYCLE_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args == ["recovery-catalog"]:
+        emit({"schema":"NORDOI_AGENT_RECOVERY_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_CALLER_ARGUMENTS_ONLY",
+              "selection":"recovery <operation>","fallback":"NONE",
+              "automatic_retry":"NONE","global_antirollback":"NOT_PROVEN",
+              "production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(RECOVERY_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
     native = args[:2] == ["--backend","native"]
     if native:
         args=args[2:]
-    trust = bool(args and args[0] == "trust")
+    lifecycle = bool(args and args[0] == "trust-lifecycle")
+    trust = bool(args and args[0] in ("trust","trust-lifecycle"))
     if trust:
         if native:
             return refuse("NATIVE_TRUST_NOT_ADMITTED")
         args = args[1:]
-    routes = TRUST_ROUTES if trust else ROUTES
+    recovery = bool(not trust and args and args[0] == "recovery")
+    if recovery:
+        if native:
+            return refuse("NATIVE_RECOVERY_NOT_ADMITTED")
+        args = args[1:]
+    routes = RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
     if not args or args[0] not in routes:
         return refuse("UNKNOWN_OPERATION")
     script, action, required, _ = routes[args[0]]
@@ -219,6 +287,16 @@ def main(argv=None):
             bound = 128 if name == "minimum-sequence" else 1000000
             if re.fullmatch(r"[1-9][0-9]{0,6}", value) is None or int(value) > bound:
                 return refuse("INVALID_TRUST_FLOOR")
+        if lifecycle and name in ("minimum-epoch","minimum-witness-counter"):
+            bound = 16 if name == "minimum-epoch" else 2147483647
+            if re.fullmatch(r"[1-9][0-9]{0,9}", value) is None or int(value)>bound:
+                return refuse("INVALID_LIFECYCLE_FLOOR")
+        if lifecycle and name == "witness-url":
+            match = re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})/attest",value,re.ASCII)
+            if match is None or not 1<=int(match.group(1))<=65535:
+                return refuse("WITNESS_URL_LOCAL_LOOPBACK_REQUIRED")
+        if recovery and name == "max-in-flight" and value not in ("1","2"):
+            return refuse("INVALID_CONCURRENCY_BOUND")
         supplied[name] = value
     if set(supplied) != set(required):
         return refuse("MISSING_REQUIRED_FLAG")
@@ -233,7 +311,44 @@ def main(argv=None):
             return refuse("DELEGATE_PATH_CHANGED")
     except OSError:
         return refuse("DELEGATE_UNAVAILABLE")
+    if recovery and args[0] == "concurrent-dag":
+        # The historic APP023 accepts a plan path, not an external plan pin.
+        # Pin the exact bounded bytes and delegate a private immutable-by-contract
+        # snapshot; no caller-selected code, no additional scheduling engine.
+        from hashlib import sha256
+        from tempfile import TemporaryDirectory
+        plan = Path(supplied["plan"])
+        try:
+            if plan.is_symlink() or not plan.is_file() or plan.stat().st_size>32768:
+                return refuse("DAG_PLAN_NOT_BOUNDED_REGULAR_FILE")
+            with plan.open("rb") as handle:
+                raw=handle.read(32769)
+            if not raw or len(raw)>32768:
+                return refuse("DAG_PLAN_NOT_BOUNDED_REGULAR_FILE")
+            if sha256(raw).hexdigest()!=supplied["expected-plan-sha256"]:
+                return refuse("PLAN_PIN_MISMATCH")
+            with TemporaryDirectory(prefix="nordoi-app070-pinned-plan-") as temp:
+                snapshot=Path(temp)/"plan.json"
+                snapshot.write_bytes(raw)
+                snapshot.chmod(0o400)
+                child=[sys.executable,"-I","-B","-S",str(target)]
+                for name in required:
+                    if name=="expected-plan-sha256":continue
+                    child.extend(("--"+name,str(snapshot) if name=="plan" else supplied[name]))
+                try:
+                    result=subprocess.run(child,stdin=subprocess.DEVNULL,shell=False)
+                except (OSError,KeyboardInterrupt):
+                    # An attempted native effect is not safe to retry.
+                    return 3
+                return result.returncode if result.returncode in (0,2,3) else 3
+        except OSError:
+            return 3
     child = [sys.executable, "-I", "-B", "-S", str(target)]
+    # APP070 R2-FIX1: isolated live receiver imports one pinned historical
+    # sibling explicitly; do not extend the caller's module search path.
+    if script == "app022_live_freshness_witness/receiver_app022.py":
+        child = [sys.executable, "-I", "-B", "-S", "-c",
+                 "import hashlib\nimport importlib.util\nfrom pathlib import Path\nimport runpy\nimport sys\ntarget = Path(sys.argv[1])\nwitness = target.parent / \"witness_app022.py\"\nif (not target.is_file() or target.is_symlink() or target.resolve(strict=True) != target\n        or not witness.is_file() or witness.is_symlink()\n        or witness.resolve(strict=True) != witness):\n    raise SystemExit(3)\nwith witness.open(\"rb\") as f:\n    raw = f.read(131073)\nif len(raw) > 131072 or hashlib.sha256(raw).hexdigest() != \"1c5c58581f440f6b9db0d9055e2b5712a924597bfa0c1b5eedfa2fe2ef1e68ce\":\n    raise SystemExit(3)\nspec = importlib.util.spec_from_file_location(\"witness_app022\", str(witness))\nif spec is None or spec.loader is None or \"witness_app022\" in sys.modules:\n    raise SystemExit(3)\nmodule = importlib.util.module_from_spec(spec)\nsys.modules[\"witness_app022\"] = module\nexec(compile(raw, str(witness), \"exec\"), module.__dict__)\nsys.argv = sys.argv[1:]\nrunpy.run_path(str(target), run_name=\"__main__\")\n", str(target)]
     if action:
         child.append(action)
     # Relative paths retain the caller's working-directory semantics.
