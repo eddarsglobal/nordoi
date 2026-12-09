@@ -135,12 +135,33 @@ class UnifiedTrust(unittest.TestCase):
             self.assertEqual(json.loads((self.head.root/"HEAD.json").read_bytes())["roster_generation"],2)
     def test_catalog_exact(self):
         r=self.good(run(FACADE,"trust-catalog"))[0]
-        self.assertEqual({x["name"] for x in r["operations"]},{t+"-"+a for t,v in ACTIONS.items() for a in v})
-        self.assertEqual(len(r["operations"]),30)
+        historical={t+"-"+a for t,v in ACTIONS.items() for a in v}
+        self.assertEqual(len(historical),30)
+        self.assertEqual({x["name"] for x in r["operations"]},historical|{"signed-continue"})
+        self.assertEqual(len(r["operations"]),31)
+        continuation_flags={
+            "--anchor-root","--authority-id","--receiver-id",
+            "--trusted-public-key","--expected-public-key-sha256",
+            "--signed-statement","--detached-signature",
+            "--minimum-sequence","--minimum-generation",
+            "--receiver-roster","--receiver-policy","--portable-dir",
+            "--engine","--source-root","--restore-root","--expected-engine-sha256",
+        }
+        self.assertEqual(len(continuation_flags),16)
         for route in r["operations"]:
-            t,a=route["name"].split("-",1)
-            self.assertEqual(set(route["required_flags"]),{"--"+k for k in self.args(t,a)})
+            if route["name"]=="signed-continue":
+                expected=continuation_flags
+                self.assertEqual(route["effects"],
+                    "explicit fresh destination; signed restore and audited native suffix; no retry")
+            else:
+                t,a=route["name"].split("-",1)
+                expected={"--"+k for k in self.args(t,a)}
+            self.assertEqual(set(route["required_flags"]),expected)
+            self.assertEqual(len(route["required_flags"]),len(expected))
         self.assertEqual(r["fallback"],"NONE")
+        self.assertEqual(r["authority"],"EXPLICIT_TRUSTED_RECEIVER_ARGUMENTS_ONLY")
+        self.assertEqual(r["external_key_custody"],"NOT_PROVEN")
+        self.assertEqual(r["production"],"NOT_AUTHORIZED")
     def test_legacy_catalog_count(self):
         self.assertEqual(len(self.good(run(FACADE,"catalog"))[0]["operations"]),17)
     def test_native_trust_denial(self):
