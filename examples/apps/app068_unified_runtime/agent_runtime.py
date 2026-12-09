@@ -139,6 +139,42 @@ RECOVERY_ROUTES = {
         "read-only recovery classification; no native execution or retry"),
 }
 
+# APP071 R2: explicit checkpoint reconstruction and separately authorized
+# continuation. This is host-authorized research, not receiver trust admission.
+CUSTODY_ROUTES = {
+    "reconstruct-checkpoint": ("app026_verified_checkpoint_reconstruction/reconstruct_app026.py", "",
+        PORTABLE + RESTORE + ("suffix-events", "expected-suffix-sha256", "destination"),
+        "explicit fresh checkpoint destination; no native execution; independent pin required"),
+    "resume-reconstructed": ("app027_verified_reconstructed_resume/resume_app027.py", "",
+        ("old", "old-pin", "root", "suffix", "suffix-pin", "new", "new-pin", "engine",
+         "engine-pin", "source", "source-pin", "workers", "attempt", "consent"),
+        "explicit host consent, five external pins and fresh attempt; missing native suffix only; no retry"),
+}
+
+# APP071 R3: additive local reservation namespace. Exclusivity applies only
+# to cooperating APP028 callers on a stable trusted local filesystem.
+# Existing unreserved operations retain their original scope; no global lock.
+RESERVATION_ROUTES = {
+    "reservation-status": ("app028_local_exclusive_resume/exclusive_app028.py", "status",
+        ("root",), "read-only local observation; not an execution grant"),
+    "resume-exclusive": ("app028_local_exclusive_resume/exclusive_app028.py", "run",
+        tuple(f for f in CUSTODY_ROUTES["resume-reconstructed"][2] if f != "attempt"),
+        "explicit consent and five pins; persistent exclusive reservation; missing suffix only; no reclaim"),
+    "audit-reservation": ("app029_reservation_forensics/audit_app029.py", "",
+        ("old", "root", "suffix", "new", "old-pin", "suffix-pin", "new-pin", "engine-pin", "source-pin", "final-suffix-pin"),
+        "read-only evidence audit; no native execution, retry or release authority"),
+}
+
+# APP071 R4: additive verified archive namespace. An archive is evidence,
+# never execution authority, reservation release, or independent attestation.
+ARCHIVE_ROUTES = {
+    "archive-reservation": ("app030_verified_reservation_archive/archive_app030.py", "archive",
+        ("target",) + RESERVATION_ROUTES["audit-reservation"][2],
+        "explicit fresh disjoint archive; verified reservation evidence only; sources retained"),
+    "verify-archive": ("app030_verified_reservation_archive/archive_app030.py", "verify",
+        ("target", "expected-pin"), "offline read-only verification against external archive pin; no execution or release grant"),
+}
+
 SCHEMA = "NORDOI_AGENT_RUNTIME_DISPATCH_V1"
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":")), flush=True)
@@ -247,6 +283,45 @@ def main(argv=None):
                              "effects":route[3]} for name,route in sorted(RECOVERY_ROUTES.items())],
               "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
         return 0
+    if args == ["recovery-custody-catalog"]:
+        emit({"schema":"NORDOI_AGENT_RECOVERY_CUSTODY_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_HOST_ARGUMENTS_ONLY",
+              "selection":"recovery-custody <operation>","fallback":"NONE",
+              "automatic_retry":"NONE","automatic_resume":"NONE",
+              "external_pin_authentication":"NOT_PROVEN",
+              "global_antirollback":"NOT_PROVEN","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(CUSTODY_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args == ["recovery-reservation-catalog"]:
+        emit({"schema":"NORDOI_AGENT_RECOVERY_RESERVATION_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_HOST_ARGUMENTS_ONLY",
+              "selection":"recovery-reservation <operation>","fallback":"NONE",
+              "exclusivity":"COOPERATING_APP028_CALLERS_ONLY",
+              "prior_unreserved_routes":"UNCHANGED_NOT_COVERED",
+              "stable_trusted_local_filesystem_required":True,
+              "automatic_retry":"NONE","automatic_reclaim":"NONE",
+              "reservation_release":"NOT_AUTHORIZED","global_antirollback":"NOT_PROVEN",
+              "external_pin_authentication":"NOT_PROVEN","crash_durability":"UNCLAIMED",
+              "production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(RESERVATION_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args == ["recovery-archive-catalog"]:
+        emit({"schema":"NORDOI_AGENT_RECOVERY_ARCHIVE_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_HOST_ARGUMENTS_ONLY",
+              "selection":"recovery-archive <operation>","fallback":"NONE",
+              "automatic_retry":"NONE","automatic_resume":"NONE",
+              "reservation_release":"NOT_AUTHORIZED","archive_is_execution_authority":False,
+              "original_workspace_identity_reverified_offline":False,
+              "external_pin_authentication":"NOT_PROVEN","global_antirollback":"NOT_PROVEN",
+              "crash_durability":"UNCLAIMED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(ARCHIVE_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
     native = args[:2] == ["--backend","native"]
     if native:
         args=args[2:]
@@ -261,7 +336,22 @@ def main(argv=None):
         if native:
             return refuse("NATIVE_RECOVERY_NOT_ADMITTED")
         args = args[1:]
-    routes = RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
+    custody = bool(not trust and not recovery and args and args[0] == "recovery-custody")
+    if custody:
+        if native:
+            return refuse("NATIVE_CUSTODY_NOT_ADMITTED")
+        args = args[1:]
+    reservation = bool(not trust and not recovery and not custody and args and args[0] == "recovery-reservation")
+    if reservation:
+        if native:
+            return refuse("NATIVE_RESERVATION_NOT_ADMITTED")
+        args = args[1:]
+    archive = bool(not trust and not recovery and not custody and not reservation and args and args[0] == "recovery-archive")
+    if archive:
+        if native:
+            return refuse("NATIVE_ARCHIVE_NOT_ADMITTED")
+        args = args[1:]
+    routes = ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
     if not args or args[0] not in routes:
         return refuse("UNKNOWN_OPERATION")
     script, action, required, _ = routes[args[0]]
@@ -297,6 +387,20 @@ def main(argv=None):
                 return refuse("WITNESS_URL_LOCAL_LOOPBACK_REQUIRED")
         if recovery and name == "max-in-flight" and value not in ("1","2"):
             return refuse("INVALID_CONCURRENCY_BOUND")
+        if custody and name in ("old-pin","suffix-pin","new-pin","engine-pin","source-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if custody and name == "workers" and value not in ("1","2"):
+            return refuse("INVALID_CONCURRENCY_BOUND")
+        if custody and name == "consent" and value != "EXECUTE_REMAINING_NATIVE_RESEARCH_TASKS":
+            return refuse("EXPLICIT_RESEARCH_EXECUTION_REQUIRED")
+        if reservation and name.endswith("-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if reservation and name == "workers" and value not in ("1","2"):
+            return refuse("INVALID_CONCURRENCY_BOUND")
+        if reservation and name == "consent" and value != "EXECUTE_REMAINING_NATIVE_RESEARCH_TASKS":
+            return refuse("EXPLICIT_RESEARCH_EXECUTION_REQUIRED")
+        if archive and name.endswith("-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
         supplied[name] = value
     if set(supplied) != set(required):
         return refuse("MISSING_REQUIRED_FLAG")
