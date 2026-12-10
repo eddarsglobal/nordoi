@@ -175,6 +175,46 @@ ARCHIVE_ROUTES = {
         ("target", "expected-pin"), "offline read-only verification against external archive pin; no execution or release grant"),
 }
 
+# APP072 R2: portable evidence transfer, not execution authority.
+TRANSFER_ROUTES = {
+    "export": ("app031_pinned_evidence_transfer/transfer_app031.py", "export",
+        ("archive", "packet", "archive-pin"), "fresh local packet; source archive retained"),
+    "receive": ("app031_pinned_evidence_transfer/transfer_app031.py", "receive",
+        ("packet", "target", "archive-pin", "transfer-pin"), "fresh verified local archive; no execution grant"),
+    "prepare-signed": ("app032_signed_evidence_transfer/signed_app032.py", "prepare",
+        ("packet", "target", "transfer-pin", "archive-pin", "sender", "receiver", "nonce", "key-pin"),
+        "fresh unsigned canonical statement; external signing required"),
+    "receive-signed": ("app032_signed_evidence_transfer/signed_app032.py", "receive",
+        ("packet", "target", "transfer-pin", "archive-pin", "sender", "receiver", "nonce", "key-pin", "public-key", "signed-statement", "signature"),
+        "verify recipient-pinned SSHSIG and local evidence; nonce comparison only"),
+}
+
+# APP072 R3: local recipient nonce consumption, not distributed admission.
+RECEPTION_ROUTES = {
+    "issue-challenge": ("app033_local_nonce_consumption/nonce_app033.py", "issue",
+        ("registry", "sender", "receiver", "transfer-pin", "archive-pin", "key-pin"),
+        "explicit trusted local registry; fresh recipient challenge"),
+    "receive-once": ("app033_local_nonce_consumption/nonce_app033.py", "receive",
+        ("registry",) + TRANSFER_ROUTES["receive-signed"][2],
+        "verify signature and evidence before permanent local nonce consumption; no reclaim"),
+    "audit-reception": ("app034_reception_forensics/audit_app034.py", "",
+        ("registry",) + TRANSFER_ROUTES["receive-signed"][2],
+        "read-only classification; temporary verification; no reset or execution grant"),
+}
+
+# APP072 R4: recipient-local destination binding over signed evidence.
+BOUND_RECEPTION_ROUTES = {
+    "issue-bound-challenge": ("app035_destination_bound_reception/bound_app035.py", "issue",
+        ("registry", "target", "sender", "receiver", "transfer-pin", "archive-pin", "key-pin"),
+        "fresh recipient challenge bound to local destination path and parent identity"),
+    "receive-bound": ("app035_destination_bound_reception/bound_app035.py", "receive",
+        RECEPTION_ROUTES["receive-once"][2],
+        "verify signature, local destination binding and evidence before exclusive publication"),
+    "audit-bound": ("app035_destination_bound_reception/bound_app035.py", "audit",
+        RECEPTION_ROUTES["audit-reception"][2],
+        "read-only destination identity and evidence verification; no reset or execution grant"),
+}
+
 SCHEMA = "NORDOI_AGENT_RUNTIME_DISPATCH_V1"
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":")), flush=True)
@@ -322,6 +362,60 @@ def main(argv=None):
                              "effects":route[3]} for name,route in sorted(ARCHIVE_ROUTES.items())],
               "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
         return 0
+    if args == ["evidence-transfer-catalog"]:
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_TRANSFER_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_HOST_ARGUMENTS_ONLY",
+              "selection":"evidence-transfer <operation>","fallback":"NONE",
+              "automatic_retry":"NONE","automatic_resume":"NONE",
+              "execution_authorized":False,"reservation_release_authorized":False,
+              "transport_network":"NOT_IMPLEMENTED","transport_encrypted":False,
+              "external_pin_authentication":"NOT_PROVEN","independent_key_custody":"NOT_PROVEN",
+              "nonce_consumption":"NOT_IMPLEMENTED_IN_THIS_NAMESPACE",
+              "distributed_anti_replay":"NOT_PROVEN","crash_durability":"UNCLAIMED",
+              "production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(TRANSFER_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args == ["evidence-reception-catalog"]:
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_RECEPTION_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_RECEIVER_ARGUMENTS_ONLY",
+              "selection":"evidence-reception <operation>","fallback":"NONE",
+              "local_replay_scope":"COOPERATING_RECEIVERS_SAME_STABLE_REGISTRY",
+              "prior_transfer_routes":"UNCHANGED_NOT_COVERED",
+              "stable_trusted_local_filesystem_required":True,
+              "nonce_reset_authorized":False,"automatic_retry":"NONE",
+              "execution_authorized":False,"reservation_release_authorized":False,
+              "historical_destination_identity":"NOT_RECORDED_BY_APP033",
+              "independent_key_custody":"NOT_PROVEN","external_pin_authentication":"NOT_PROVEN",
+              "distributed_anti_replay":"NOT_PROVEN","global_antirollback":"NOT_PROVEN",
+              "crash_durability":"UNCLAIMED","transport_network":"NOT_IMPLEMENTED",
+              "production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(RECEPTION_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args == ["evidence-bound-reception-catalog"]:
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_BOUND_RECEPTION_CATALOG_V1","status":"CATALOG",
+              "authority":"EXPLICIT_TRUSTED_RECEIVER_ARGUMENTS_ONLY",
+              "selection":"evidence-bound-reception <operation>","fallback":"NONE",
+              "destination_binding":"LOCAL_DEVICE_INODE_AND_PATH",
+              "destination_signed_by_sender":False,"cryptographic_hardware_identity":False,
+              "local_replay_scope":"COOPERATING_APP035_CALLERS_SAME_STABLE_REGISTRY",
+              "prior_transfer_and_reception_routes":"UNCHANGED_NOT_COVERED",
+              "stable_trusted_local_filesystem_required":True,
+              "hostile_concurrent_filesystem_protection":"NOT_PROVEN",
+              "inode_reuse_protection":"NOT_PROVEN",
+              "nonce_reset_authorized":False,"automatic_retry":"NONE",
+              "execution_authorized":False,"reservation_release_authorized":False,
+              "independent_key_custody":"NOT_PROVEN","external_pin_authentication":"NOT_PROVEN",
+              "distributed_anti_replay":"NOT_PROVEN","global_antirollback":"NOT_PROVEN",
+              "crash_durability":"UNCLAIMED","transport_network":"NOT_IMPLEMENTED",
+              "production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],
+                             "effects":route[3]} for name,route in sorted(BOUND_RECEPTION_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
     native = args[:2] == ["--backend","native"]
     if native:
         args=args[2:]
@@ -351,7 +445,22 @@ def main(argv=None):
         if native:
             return refuse("NATIVE_ARCHIVE_NOT_ADMITTED")
         args = args[1:]
-    routes = ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
+    transfer = bool(not trust and not recovery and not custody and not reservation and not archive and args and args[0] == "evidence-transfer")
+    if transfer:
+        if native:
+            return refuse("NATIVE_TRANSFER_NOT_ADMITTED")
+        args = args[1:]
+    reception = bool(not trust and not recovery and not custody and not reservation and not archive and not transfer and args and args[0] == "evidence-reception")
+    if reception:
+        if native:
+            return refuse("NATIVE_RECEPTION_NOT_ADMITTED")
+        args = args[1:]
+    bound_reception = bool(not trust and not recovery and not custody and not reservation and not archive and not transfer and not reception and args and args[0] == "evidence-bound-reception")
+    if bound_reception:
+        if native:
+            return refuse("NATIVE_BOUND_RECEPTION_NOT_ADMITTED")
+        args = args[1:]
+    routes = BOUND_RECEPTION_ROUTES if bound_reception else RECEPTION_ROUTES if reception else TRANSFER_ROUTES if transfer else ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
     if not args or args[0] not in routes:
         return refuse("UNKNOWN_OPERATION")
     script, action, required, _ = routes[args[0]]
@@ -400,6 +509,12 @@ def main(argv=None):
         if reservation and name == "consent" and value != "EXECUTE_REMAINING_NATIVE_RESEARCH_TASKS":
             return refuse("EXPLICIT_RESEARCH_EXECUTION_REQUIRED")
         if archive and name.endswith("-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if transfer and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if reception and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if bound_reception and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
             return refuse("INVALID_PIN_FORMAT")
         supplied[name] = value
     if set(supplied) != set(required):
