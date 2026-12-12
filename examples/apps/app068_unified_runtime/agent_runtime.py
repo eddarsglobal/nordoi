@@ -215,6 +215,48 @@ BOUND_RECEPTION_ROUTES = {
         "read-only destination identity and evidence verification; no reset or execution grant"),
 }
 
+# APP073 R2: explicit recipient acknowledgment; no signing or execution authority.
+ACK_ROUTES = {
+    "prepare-ack": ("app036_signed_reception_ack/ack_app036.py", "prepare",
+        BOUND_RECEPTION_ROUTES["audit-bound"][2] + ("receiver-key-pin","challenge-pin","ack"),
+        "fresh unsigned canonical acknowledgment after verified local reception"),
+    "verify-ack": ("app036_signed_reception_ack/ack_app036.py", "verify",
+        ("sender","receiver","nonce","transfer-pin","archive-pin","key-pin","receiver-key-pin","challenge-pin","ack","ack-signature","receiver-public-key"),
+        "verify recipient SSHSIG against explicit sender-provisioned pins; no remote state proof"),
+}
+
+# APP073 R3: explicit sender registry and separate contradiction journal.
+ACK_CONTEXT = ("sender","receiver","nonce","transfer-pin","archive-pin","key-pin","receiver-key-pin","challenge-pin")
+ACK_INPUTS = ("ack","ack-signature","receiver-public-key")
+ACK_REGISTRY_ROUTES = {
+    "register-ack": ("app037_sender_ack_registry/registry_app037.py", "register",
+        ("registry",)+ACK_CONTEXT,"fresh expected context; no overwrite"),
+    "accept-ack": ("app037_sender_ack_registry/registry_app037.py", "accept",
+        ("registry",)+ACK_CONTEXT+ACK_INPUTS,"exclusive local acceptance; duplicate and signed contradiction refused"),
+    "audit-ack": ("app037_sender_ack_registry/registry_app037.py", "audit",
+        ("registry",)+ACK_CONTEXT,"read-only verification of registered context and stored signed evidence"),
+}
+CONFLICT_JOURNAL_ROUTES = {
+    "preserve-conflict": ("app038_signed_conflict_journal/conflict_app038.py", "preserve",
+        ("registry","journal")+ACK_CONTEXT+ACK_INPUTS,"explicit exclusive preservation of verified conflicting signed evidence"),
+    "audit-conflict": ("app038_signed_conflict_journal/conflict_app038.py", "audit",
+        ("registry","journal")+ACK_CONTEXT+("conflict-pin",),"read-only targeted verification; original registry unchanged"),
+}
+# APP073 R4: externally pinned visible journal seals and append-only continuity.
+SEAL_CONTEXT = ("registry-path","journal","contexts-file","output","contexts-pin")
+CONTINUITY_CONTEXT = ("registry-path","journal","old-seal","new-seal","old-contexts","new-contexts","output","old-pin","new-pin","old-contexts-pin","new-contexts-pin")
+JOURNAL_SEAL_ROUTES = {
+    "seal-journal": ("app039_conflict_journal_seal/seal_app039.py","seal",SEAL_CONTEXT,
+        "exclusive canonical visible journal seal; external context pin required"),
+    "verify-seal": ("app039_conflict_journal_seal/seal_app039.py","verify",SEAL_CONTEXT+("seal-pin",),
+        "read-only re-audit against external seal pin"),
+}
+SEAL_CONTINUITY_ROUTES = {
+    "publish-transition": ("app040_journal_seal_continuity/continuity_app040.py","publish",CONTINUITY_CONTEXT,
+        "exclusive proof of strict growth preserving historical contexts and entries"),
+    "verify-transition": ("app040_journal_seal_continuity/continuity_app040.py","verify",CONTINUITY_CONTEXT+("transition-pin",),
+        "read-only verification of pinned transition and current successor journal"),
+}
 SCHEMA = "NORDOI_AGENT_RUNTIME_DISPATCH_V1"
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":")), flush=True)
@@ -416,6 +458,54 @@ def main(argv=None):
                              "effects":route[3]} for name,route in sorted(BOUND_RECEPTION_ROUTES.items())],
               "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
         return 0
+    if args == ["evidence-acknowledgment-catalog"]:
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_ACKNOWLEDGMENT_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-acknowledgment <operation>","authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY",
+              "fallback":"NONE","signature":"EXTERNAL_SSHSIG_ED25519","private_key_input":False,
+              "remote_filesystem_independently_verified":False,"current_remote_state_proven":False,
+              "ack_replay_prevention":"NOT_IMPLEMENTED","independent_key_custody":"NOT_PROVEN",
+              "external_pin_authentication":"NOT_PROVEN","execution_authorized":False,
+              "reservation_release_authorized":False,"nonce_reset_authorized":False,"automatic_retry":"NONE",
+              "transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]}
+                            for name,route in sorted(ACK_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args in (["evidence-ack-registry-catalog"],["evidence-conflict-journal-catalog"]):
+        journal = args[0]=="evidence-conflict-journal-catalog"
+        routes = CONFLICT_JOURNAL_ROUTES if journal else ACK_REGISTRY_ROUTES
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_CONFLICT_JOURNAL_CATALOG_V1" if journal else "NORDOI_AGENT_EVIDENCE_ACK_REGISTRY_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-conflict-journal <operation>" if journal else "evidence-ack-registry <operation>",
+              "authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY","fallback":"NONE",
+              "local_exclusivity":"COOPERATING_CALLERS_SAME_STABLE_TRUSTED_LOCAL_REGISTRY",
+              "journal_completeness":"NOT_PROVEN","global_antirollback":"NOT_PROVEN",
+              "distributed_anti_replay":"NOT_PROVEN","crash_durability":"UNCLAIMED",
+              "hostile_concurrent_filesystem_protection":"NOT_PROVEN",
+              "remote_filesystem_independently_verified":False,"current_remote_state_proven":False,
+              "independent_key_custody":"NOT_PROVEN","external_pin_authentication":"NOT_PROVEN",
+              "execution_authorized":False,"reservation_release_authorized":False,"nonce_reset_authorized":False,
+              "automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]}
+                            for name,route in sorted(routes.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args in (["evidence-journal-seal-catalog"],["evidence-seal-continuity-catalog"]):
+        continuity = args[0]=="evidence-seal-continuity-catalog"
+        routes = SEAL_CONTINUITY_ROUTES if continuity else JOURNAL_SEAL_ROUTES
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_SEAL_CONTINUITY_CATALOG_V1" if continuity else "NORDOI_AGENT_EVIDENCE_JOURNAL_SEAL_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-seal-continuity <operation>" if continuity else "evidence-journal-seal <operation>",
+              "authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY","fallback":"NONE",
+              "scope":"VISIBLE_JOURNAL_SNAPSHOT","external_pin_required_for_verification":True,
+              "historical_seal_trust":"EXTERNAL_PIN_REQUIRED","external_pin_authentication":"NOT_PROVEN",
+              "journal_completeness":"NOT_PROVEN","fork_prevention":"NOT_PROVEN","global_antirollback":"NOT_PROVEN",
+              "distributed_anti_replay":"NOT_PROVEN","crash_durability":"UNCLAIMED",
+              "hostile_concurrent_filesystem_protection":"NOT_PROVEN","current_remote_state_proven":False,
+              "execution_authorized":False,"reservation_release_authorized":False,"nonce_reset_authorized":False,
+              "automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]}
+                            for name,route in sorted(routes.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
     native = args[:2] == ["--backend","native"]
     if native:
         args=args[2:]
@@ -460,7 +550,32 @@ def main(argv=None):
         if native:
             return refuse("NATIVE_BOUND_RECEPTION_NOT_ADMITTED")
         args = args[1:]
-    routes = BOUND_RECEPTION_ROUTES if bound_reception else RECEPTION_ROUTES if reception else TRANSFER_ROUTES if transfer else ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
+    acknowledgment = bool(not trust and not recovery and not custody and not reservation and not archive and not transfer and not reception and not bound_reception and args and args[0] == "evidence-acknowledgment")
+    if acknowledgment:
+        if native:
+            return refuse("NATIVE_ACKNOWLEDGMENT_NOT_ADMITTED")
+        args = args[1:]
+    ack_registry = bool(not trust and not recovery and not custody and not reservation and not archive and not transfer and not reception and not bound_reception and not acknowledgment and args and args[0] == "evidence-ack-registry")
+    if ack_registry:
+        if native:
+            return refuse("NATIVE_ACK_REGISTRY_NOT_ADMITTED")
+        args = args[1:]
+    conflict_journal = bool(not trust and not recovery and not custody and not reservation and not archive and not transfer and not reception and not bound_reception and not acknowledgment and not ack_registry and args and args[0] == "evidence-conflict-journal")
+    if conflict_journal:
+        if native:
+            return refuse("NATIVE_CONFLICT_JOURNAL_NOT_ADMITTED")
+        args = args[1:]
+    journal_seal = bool(not trust and not recovery and not custody and not reservation and not archive and not transfer and not reception and not bound_reception and not acknowledgment and not ack_registry and not conflict_journal and args and args[0] == "evidence-journal-seal")
+    if journal_seal:
+        if native:
+            return refuse("NATIVE_JOURNAL_SEAL_NOT_ADMITTED")
+        args = args[1:]
+    seal_continuity = bool(not trust and not recovery and not custody and not reservation and not archive and not transfer and not reception and not bound_reception and not acknowledgment and not ack_registry and not conflict_journal and not journal_seal and args and args[0] == "evidence-seal-continuity")
+    if seal_continuity:
+        if native:
+            return refuse("NATIVE_SEAL_CONTINUITY_NOT_ADMITTED")
+        args = args[1:]
+    routes = SEAL_CONTINUITY_ROUTES if seal_continuity else JOURNAL_SEAL_ROUTES if journal_seal else CONFLICT_JOURNAL_ROUTES if conflict_journal else ACK_REGISTRY_ROUTES if ack_registry else ACK_ROUTES if acknowledgment else BOUND_RECEPTION_ROUTES if bound_reception else RECEPTION_ROUTES if reception else TRANSFER_ROUTES if transfer else ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
     if not args or args[0] not in routes:
         return refuse("UNKNOWN_OPERATION")
     script, action, required, _ = routes[args[0]]
@@ -515,6 +630,12 @@ def main(argv=None):
         if reception and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
             return refuse("INVALID_PIN_FORMAT")
         if bound_reception and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if acknowledgment and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if (ack_registry or conflict_journal) and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if (journal_seal or seal_continuity) and name.endswith("-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
             return refuse("INVALID_PIN_FORMAT")
         supplied[name] = value
     if set(supplied) != set(required):
