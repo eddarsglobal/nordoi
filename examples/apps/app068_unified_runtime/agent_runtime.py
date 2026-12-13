@@ -257,6 +257,36 @@ SEAL_CONTINUITY_ROUTES = {
     "verify-transition": ("app040_journal_seal_continuity/continuity_app040.py","verify",CONTINUITY_CONTEXT+("transition-pin",),
         "read-only verification of pinned transition and current successor journal"),
 }
+# APP074 R2: exclusive successor and read-only bounded chain verification.
+SUCCESSOR_CONTEXT=("successors","registry-path","journal","old-seal","new-seal","old-contexts","new-contexts","old-pin","new-pin","old-contexts-pin","new-contexts-pin","transition-pin")
+CHAIN_CONTEXT=("successors","evidence-root","plan-file","plan-pin","anchor-pin")
+SEAL_SUCCESSOR_ROUTES={
+    "accept-successor":("app041_exclusive_seal_successor/successor_app041.py","accept",SUCCESSOR_CONTEXT,"exclusive local successor decision; duplicate and alternative refused"),
+    "audit-successor":("app041_exclusive_seal_successor/successor_app041.py","audit",SUCCESSOR_CONTEXT,"read-only verification of accepted successor against external pins"),
+}
+SEAL_CHAIN_ROUTES={
+    "audit-chain":("app042_verified_seal_chain/chain_app042.py","",CHAIN_CONTEXT,"read-only verification of 1 to 64 transitions and historical snapshots"),
+}
+# APP074 R3: portable evidence archives and external signature verification.
+CHAIN_ARCHIVE_CONTEXT=("successors","evidence-root","plan-file","output","plan-pin","anchor-pin")
+CHAIN_ARCHIVE_VERIFY=("output","archive-pin","source-plan-pin","anchor-pin")
+SIGNED_CHAIN_CONTEXT=("archive","statement","sender","receiver","nonce","key-pin","archive-pin","source-plan-pin","anchor-pin","head-pin")
+CHAIN_ARCHIVE_ROUTES={
+    "create-archive":("app043_portable_chain_archive/archive_app043.py","archive",CHAIN_ARCHIVE_CONTEXT,"explicit exclusive portable archive; bounded replay of allowlisted evidence"),
+    "verify-archive":("app043_portable_chain_archive/archive_app043.py","verify",CHAIN_ARCHIVE_VERIFY,"temporary isolated replay; no original source locations required"),
+}
+SIGNED_CHAIN_ARCHIVE_ROUTES={
+    "prepare-statement":("app044_signed_chain_archive/signed_app044.py","prepare",SIGNED_CHAIN_CONTEXT,"explicit exclusive unsigned statement; external signing only"),
+    "verify-signed-archive":("app044_signed_chain_archive/signed_app044.py","verify",SIGNED_CHAIN_CONTEXT+("signature","public-key"),"verify pinned external SSHSIG Ed25519 signature and replay archive"),
+}
+# APP074 R4: explicit local challenge and exclusive archive admission.
+ARCHIVE_ADMISSION_CONTEXT=("challenges","sender","receiver","key-pin","archive-pin","source-plan-pin","anchor-pin","head-pin")
+ARCHIVE_ADMISSION_PROOF=ARCHIVE_ADMISSION_CONTEXT+("nonce","archive","statement","signature","public-key")
+CHAIN_ARCHIVE_ADMISSION_ROUTES={
+    "issue-challenge":("app045_archive_nonce_admission/admission_app045.py","issue",ARCHIVE_ADMISSION_CONTEXT,"recipient-generated 256-bit nonce; exclusive local challenge"),
+    "accept-archive":("app045_archive_nonce_admission/admission_app045.py","accept",ARCHIVE_ADMISSION_PROOF,"authenticate signed archive before permanent exclusive nonce consumption"),
+    "audit-admission":("app045_archive_nonce_admission/admission_app045.py","audit",ARCHIVE_ADMISSION_PROOF,"read-only receipt verification by replay of original authenticated evidence"),
+}
 SCHEMA = "NORDOI_AGENT_RUNTIME_DISPATCH_V1"
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":")), flush=True)
@@ -506,6 +536,49 @@ def main(argv=None):
                             for name,route in sorted(routes.items())],
               "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
         return 0
+    if args in (["evidence-seal-successor-catalog"],["evidence-seal-chain-catalog"]):
+        chain=args[0]=="evidence-seal-chain-catalog"
+        routes=SEAL_CHAIN_ROUTES if chain else SEAL_SUCCESSOR_ROUTES
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_SEAL_CHAIN_CATALOG_V1" if chain else "NORDOI_AGENT_EVIDENCE_SEAL_SUCCESSOR_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-seal-chain <operation>" if chain else "evidence-seal-successor <operation>",
+              "authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY","fallback":"NONE","scope":"SINGLE_TRUSTED_LOCAL_REGISTRY",
+              "external_pin_required_for_verification":True,"external_pin_authentication":"NOT_PROVEN",
+              "distributed_consensus":"NOT_PROVEN","distributed_fork_prevention":"NOT_PROVEN","global_antirollback":"NOT_PROVEN","freshness":"NOT_PROVEN",
+              "crash_durability":"UNCLAIMED","hostile_concurrent_filesystem_protection":"NOT_PROVEN",
+              "execution_authorized":False,"reservation_release_authorized":False,"nonce_reset_authorized":False,
+              "automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]} for name,route in sorted(routes.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args in (["evidence-chain-archive-catalog"],["evidence-signed-chain-archive-catalog"]):
+        signed_archive=args[0]=="evidence-signed-chain-archive-catalog"
+        routes=SIGNED_CHAIN_ARCHIVE_ROUTES if signed_archive else CHAIN_ARCHIVE_ROUTES
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_SIGNED_CHAIN_ARCHIVE_CATALOG_V1" if signed_archive else "NORDOI_AGENT_EVIDENCE_CHAIN_ARCHIVE_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-signed-chain-archive <operation>" if signed_archive else "evidence-chain-archive <operation>",
+              "authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY","fallback":"NONE","scope":"BOUNDED_PORTABLE_CHAIN_EVIDENCE",
+              "external_pin_required_for_verification":True,"external_pin_authentication":"NOT_PROVEN","original_locations_required":False,
+              "signature_verification":"SSHSIG_ED25519_EXTERNAL" if signed_archive else "NOT_AN_ARCHIVE_SIGNATURE",
+              "private_key_accepted":False,"signing":"EXTERNAL_ONLY","nonce_consumption":"NOT_IMPLEMENTED","independent_key_custody":"NOT_PROVEN",
+              "distributed_consensus":"NOT_PROVEN","global_antirollback":"NOT_PROVEN","freshness":"NOT_PROVEN","transport_encrypted":False,
+              "execution_authorized":False,"reservation_release_authorized":False,"nonce_reset_authorized":False,
+              "automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]} for name,route in sorted(routes.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args==["evidence-chain-archive-admission-catalog"]:
+        emit({"schema":"NORDOI_AGENT_EVIDENCE_CHAIN_ARCHIVE_ADMISSION_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-chain-archive-admission <operation>",
+              "authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY","fallback":"NONE","scope":"COOPERATING_RECEIVERS_SAME_STABLE_REGISTRY",
+              "external_pin_required_for_verification":True,"external_pin_authentication":"NOT_PROVEN",
+              "nonce_consumption":"PERMANENT_LOCAL_MARKER","nonce_origin":"RECIPIENT_GENERATED_256_BITS",
+              "archive_uniqueness_across_distinct_challenges":"NOT_CLAIMED","incomplete_marker":"BLOCK_PERMANENTLY",
+              "distributed_anti_replay":"NOT_PROVEN","global_antirollback":"NOT_PROVEN","freshness":"NOT_PROVEN","crash_durability":"UNCLAIMED",
+              "hostile_concurrent_filesystem_protection":"NOT_PROVEN","independent_key_custody":"NOT_PROVEN",
+              "private_key_accepted":False,"execution_authorized":False,"reservation_release_authorized":False,"nonce_reset_authorized":False,
+              "automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]} for name,route in sorted(CHAIN_ARCHIVE_ADMISSION_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
     native = args[:2] == ["--backend","native"]
     if native:
         args=args[2:]
@@ -575,7 +648,22 @@ def main(argv=None):
         if native:
             return refuse("NATIVE_SEAL_CONTINUITY_NOT_ADMITTED")
         args = args[1:]
-    routes = SEAL_CONTINUITY_ROUTES if seal_continuity else JOURNAL_SEAL_ROUTES if journal_seal else CONFLICT_JOURNAL_ROUTES if conflict_journal else ACK_REGISTRY_ROUTES if ack_registry else ACK_ROUTES if acknowledgment else BOUND_RECEPTION_ROUTES if bound_reception else RECEPTION_ROUTES if reception else TRANSFER_ROUTES if transfer else ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
+    prior_namespace=trust or recovery or custody or reservation or archive or transfer or reception or bound_reception or acknowledgment or ack_registry or conflict_journal or journal_seal or seal_continuity
+    seal_successor=bool(not prior_namespace and args and args[0]=="evidence-seal-successor")
+    seal_chain=bool(not prior_namespace and not seal_successor and args and args[0]=="evidence-seal-chain")
+    if seal_successor or seal_chain:
+        if native:return refuse("NATIVE_SEAL_SUCCESSOR_NOT_ADMITTED" if seal_successor else "NATIVE_SEAL_CHAIN_NOT_ADMITTED")
+        args=args[1:]
+    chain_archive=bool(not prior_namespace and not seal_successor and not seal_chain and args and args[0]=="evidence-chain-archive")
+    signed_chain_archive=bool(not prior_namespace and not seal_successor and not seal_chain and not chain_archive and args and args[0]=="evidence-signed-chain-archive")
+    if chain_archive or signed_chain_archive:
+        if native:return refuse("NATIVE_CHAIN_ARCHIVE_NOT_ADMITTED" if chain_archive else "NATIVE_SIGNED_CHAIN_ARCHIVE_NOT_ADMITTED")
+        args=args[1:]
+    chain_archive_admission=bool(not prior_namespace and not seal_successor and not seal_chain and not chain_archive and not signed_chain_archive and args and args[0]=="evidence-chain-archive-admission")
+    if chain_archive_admission:
+        if native:return refuse("NATIVE_CHAIN_ARCHIVE_ADMISSION_NOT_ADMITTED")
+        args=args[1:]
+    routes = CHAIN_ARCHIVE_ADMISSION_ROUTES if chain_archive_admission else SIGNED_CHAIN_ARCHIVE_ROUTES if signed_chain_archive else CHAIN_ARCHIVE_ROUTES if chain_archive else SEAL_CHAIN_ROUTES if seal_chain else SEAL_SUCCESSOR_ROUTES if seal_successor else SEAL_CONTINUITY_ROUTES if seal_continuity else JOURNAL_SEAL_ROUTES if journal_seal else CONFLICT_JOURNAL_ROUTES if conflict_journal else ACK_REGISTRY_ROUTES if ack_registry else ACK_ROUTES if acknowledgment else BOUND_RECEPTION_ROUTES if bound_reception else RECEPTION_ROUTES if reception else TRANSFER_ROUTES if transfer else ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
     if not args or args[0] not in routes:
         return refuse("UNKNOWN_OPERATION")
     script, action, required, _ = routes[args[0]]
@@ -635,7 +723,9 @@ def main(argv=None):
             return refuse("INVALID_PIN_FORMAT")
         if (ack_registry or conflict_journal) and (name.endswith("-pin") or name == "nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
             return refuse("INVALID_PIN_FORMAT")
-        if (journal_seal or seal_continuity) and name.endswith("-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+        if (journal_seal or seal_continuity or seal_successor or seal_chain) and name.endswith("-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if (chain_archive or signed_chain_archive or chain_archive_admission) and (name.endswith("-pin") or name=="nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
             return refuse("INVALID_PIN_FORMAT")
         supplied[name] = value
     if set(supplied) != set(required):
