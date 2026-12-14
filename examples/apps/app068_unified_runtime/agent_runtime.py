@@ -287,6 +287,37 @@ CHAIN_ARCHIVE_ADMISSION_ROUTES={
     "accept-archive":("app045_archive_nonce_admission/admission_app045.py","accept",ARCHIVE_ADMISSION_PROOF,"authenticate signed archive before permanent exclusive nonce consumption"),
     "audit-admission":("app045_archive_nonce_admission/admission_app045.py","audit",ARCHIVE_ADMISSION_PROOF,"read-only receipt verification by replay of original authenticated evidence"),
 }
+ADMISSION_EVIDENCE_CONTEXT=("receipt-pin","sender","receiver","nonce","key-pin","archive-pin","source-plan-pin","anchor-pin","head-pin")
+ADMISSION_EVIDENCE_LIVE=("challenges","archive","statement","signature","public-key")
+ADMISSION_EVIDENCE_ACK=("package","ack","package-pin","receiver-key-pin")+ADMISSION_EVIDENCE_CONTEXT
+ADMISSION_PACKAGE_ROUTES={
+    "pack-admission-evidence":("app046_portable_admission_evidence/evidence_app046.py","pack",("output",)+ADMISSION_EVIDENCE_CONTEXT+ADMISSION_EVIDENCE_LIVE,"exclusive portable evidence publication after authenticated local receipt replay"),
+    "verify-admission-evidence":("app046_portable_admission_evidence/evidence_app046.py","verify",("output",)+ADMISSION_EVIDENCE_CONTEXT+("package-pin",),"read-only bounded replay under external package and receipt pins"),
+}
+SIGNED_ADMISSION_ROUTES={
+    "prepare-recipient-ack":("app047_signed_admission_evidence/ack_app047.py","prepare",ADMISSION_EVIDENCE_ACK+ADMISSION_EVIDENCE_LIVE,"exclusive unsigned recipient declaration after live local receipt audit"),
+    "verify-recipient-ack":("app047_signed_admission_evidence/ack_app047.py","verify",ADMISSION_EVIDENCE_ACK+("ack-signature","receiver-public-key"),"verify external recipient SSHSIG Ed25519 signature and portable evidence replay"),
+}
+ADMISSION_ACK_REGISTRY_CONTEXT=("ack-registry","sender","receiver","nonce","key-pin","archive-pin","source-plan-pin","anchor-pin","head-pin","receiver-key-pin")
+ADMISSION_ACK_REGISTRY_PROOF=ADMISSION_ACK_REGISTRY_CONTEXT+("package","ack","ack-signature","receiver-public-key","package-pin","receipt-pin")
+ADMISSION_ACK_REGISTRY_ROUTES={
+    "register-ack-expectation":("app048_sender_admission_ack_registry/sender_app048.py","register",ADMISSION_ACK_REGISTRY_CONTEXT,"exclusive local preregistration of expected challenge and recipient key"),
+    "accept-recipient-ack":("app048_sender_admission_ack_registry/sender_app048.py","accept",ADMISSION_ACK_REGISTRY_PROOF,"authenticate externally pinned evidence before exclusive permanent local acceptance"),
+    "audit-recipient-ack":("app048_sender_admission_ack_registry/sender_app048.py","audit",ADMISSION_ACK_REGISTRY_CONTEXT,"read-only audit of stable local registry and stored authenticated evidence"),
+}
+ADMISSION_CONFLICT_CONTEXT=("journal","sender","receiver","nonce","key-pin","archive-pin","source-plan-pin","anchor-pin","head-pin","receiver-key-pin","package-pin","receipt-pin","original-record-pin","conflicting-ack-pin")
+ADMISSION_CONFLICT_PROOF=ADMISSION_CONFLICT_CONTEXT+("ack-registry","package","ack","ack-signature","receiver-public-key")
+ADMISSION_CONFLICT_ROUTES={
+    "preserve-admission-conflict":("app049_admission_conflict_journal/conflict_app049.py","preserve",ADMISSION_CONFLICT_PROOF,"exclusive local preservation of two authenticated distinct declarations under externally pinned expectations"),
+    "audit-admission-conflict":("app049_admission_conflict_journal/conflict_app049.py","audit",ADMISSION_CONFLICT_CONTEXT,"read-only replay of both stored authenticated declarations"),
+}
+ADMISSION_SEAL_CONTEXT=("journal-id","journal","plan","plan-pin")
+ADMISSION_SEAL_ROUTES={
+    "seal-admission-genesis":("app050_conflict_journal_seal/seal_app050.py","seal",ADMISSION_SEAL_CONTEXT+("output",),"exclusive genesis seal after bounded inventory replay"),
+    "extend-admission-seal":("app050_conflict_journal_seal/seal_app050.py","seal",ADMISSION_SEAL_CONTEXT+("output","parent","parent-pin"),"exclusive successor publication with strict additive inventory and pinned parent"),
+    "audit-admission-seal":("app050_conflict_journal_seal/seal_app050.py","audit",ADMISSION_SEAL_CONTEXT+("seal-file","seal-pin"),"read-only live inventory replay against pinned plan and seal"),
+    "verify-admission-transition":("app050_conflict_journal_seal/seal_app050.py","transition",("journal-id","parent","child","parent-pin","child-pin"),"structural append-only transition verification, not snapshot authenticity"),
+}
 SCHEMA = "NORDOI_AGENT_RUNTIME_DISPATCH_V1"
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":")), flush=True)
@@ -579,6 +610,50 @@ def main(argv=None):
               "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]} for name,route in sorted(CHAIN_ARCHIVE_ADMISSION_ROUTES.items())],
               "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
         return 0
+    if args in (["evidence-admission-package-catalog"],["evidence-signed-admission-catalog"]):
+        signed=args[0]=="evidence-signed-admission-catalog"
+        routes=SIGNED_ADMISSION_ROUTES if signed else ADMISSION_PACKAGE_ROUTES
+        emit({"schema":"NORDOI_AGENT_SIGNED_ADMISSION_CATALOG_V1" if signed else "NORDOI_AGENT_ADMISSION_PACKAGE_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-signed-admission <operation>" if signed else "evidence-admission-package <operation>",
+              "authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY","fallback":"NONE","scope":"BOUNDED_PORTABLE_ADMISSION_EVIDENCE",
+              "external_pin_required_for_verification":True,"external_pin_authentication":"NOT_PROVEN",
+              "independent_historical_acceptance":"NOT_PROVEN","live_nonce_state":"NOT_VERIFIED","ack_replay_prevention":"NOT_IMPLEMENTED",
+              "independent_key_custody":"NOT_PROVEN","private_key_accepted":False,"signing":"EXTERNAL_ONLY",
+              "global_antirollback":"NOT_PROVEN","freshness":"NOT_PROVEN","transport_encrypted":False,
+              "execution_authorized":False,"reservation_release_authorized":False,"nonce_reset_authorized":False,
+              "automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]} for name,route in sorted(routes.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args==["evidence-admission-ack-registry-catalog"]:
+        emit({"schema":"NORDOI_AGENT_ADMISSION_ACK_REGISTRY_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-admission-ack-registry <operation>","authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY",
+              "fallback":"NONE","scope":"COOPERATING_SENDERS_SAME_STABLE_REGISTRY",
+              "external_pin_required_for_acceptance":True,"external_pin_authentication":"NOT_PROVEN",
+              "audit_trust":"STABLE_LOCAL_REGISTRY_AND_REGISTERED_CONTEXT","incomplete_marker":"BLOCK_PERMANENTLY",
+              "conflict_persistence":"NOT_IMPLEMENTED","distributed_anti_replay":"NOT_PROVEN","global_antirollback":"NOT_PROVEN",
+              "independent_historical_acceptance":"NOT_PROVEN","live_nonce_state":"NOT_VERIFIED",
+              "independent_key_custody":"NOT_PROVEN","freshness":"NOT_PROVEN","crash_durability":"UNCLAIMED",
+              "private_key_accepted":False,"execution_authorized":False,"reservation_release_authorized":False,
+              "nonce_reset_authorized":False,"automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]} for name,route in sorted(ADMISSION_ACK_REGISTRY_ROUTES.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
+    if args in (["evidence-admission-conflict-journal-catalog"],["evidence-admission-journal-seal-catalog"]):
+        seal=args[0]=="evidence-admission-journal-seal-catalog"
+        routes=ADMISSION_SEAL_ROUTES if seal else ADMISSION_CONFLICT_ROUTES
+        emit({"schema":"NORDOI_AGENT_ADMISSION_JOURNAL_SEAL_CATALOG_V1" if seal else "NORDOI_AGENT_ADMISSION_CONFLICT_JOURNAL_CATALOG_V1","status":"CATALOG",
+              "selection":"evidence-admission-journal-seal <operation>" if seal else "evidence-admission-conflict-journal <operation>",
+              "authority":"EXPLICIT_TRUSTED_ARGUMENTS_ONLY","fallback":"NONE","scope":"STABLE_LOCAL_FILESYSTEM_COOPERATING_PROCESSES",
+              "external_pin_required_for_verification":True,"external_pin_authentication":"NOT_PROVEN","independent_key_custody":"NOT_PROVEN",
+              "fraud_proven":False,"remote_state_proven":False,"journal_completeness":"NOT_PROVEN",
+              "global_antirollback":"NOT_PROVEN","distributed_anti_replay":"NOT_PROVEN","trusted_timestamp":"NOT_PROVEN",
+              "exclusive_successor":"NOT_IMPLEMENTED","seal_signature":"NOT_IMPLEMENTED","snapshot_authenticity":"REQUIRES_LIVE_AUDIT",
+              "crash_durability":"UNCLAIMED","private_key_accepted":False,"execution_authorized":False,"reservation_release_authorized":False,
+              "nonce_reset_authorized":False,"automatic_retry":"NONE","transport_network":"NOT_IMPLEMENTED","production":"NOT_AUTHORIZED",
+              "operations":[{"name":name,"required_flags":["--"+f for f in route[2]],"effects":route[3]} for name,route in sorted(routes.items())],
+              "output":"DELEGATED_JSON_OR_JSONL_UNCHANGED"})
+        return 0
     native = args[:2] == ["--backend","native"]
     if native:
         args=args[2:]
@@ -663,7 +738,21 @@ def main(argv=None):
     if chain_archive_admission:
         if native:return refuse("NATIVE_CHAIN_ARCHIVE_ADMISSION_NOT_ADMITTED")
         args=args[1:]
-    routes = CHAIN_ARCHIVE_ADMISSION_ROUTES if chain_archive_admission else SIGNED_CHAIN_ARCHIVE_ROUTES if signed_chain_archive else CHAIN_ARCHIVE_ROUTES if chain_archive else SEAL_CHAIN_ROUTES if seal_chain else SEAL_SUCCESSOR_ROUTES if seal_successor else SEAL_CONTINUITY_ROUTES if seal_continuity else JOURNAL_SEAL_ROUTES if journal_seal else CONFLICT_JOURNAL_ROUTES if conflict_journal else ACK_REGISTRY_ROUTES if ack_registry else ACK_ROUTES if acknowledgment else BOUND_RECEPTION_ROUTES if bound_reception else RECEPTION_ROUTES if reception else TRANSFER_ROUTES if transfer else ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
+    admission_package=bool(not prior_namespace and not seal_successor and not seal_chain and not chain_archive and not signed_chain_archive and not chain_archive_admission and args and args[0]=="evidence-admission-package")
+    signed_admission=bool(not prior_namespace and not seal_successor and not seal_chain and not chain_archive and not signed_chain_archive and not chain_archive_admission and not admission_package and args and args[0]=="evidence-signed-admission")
+    if admission_package or signed_admission:
+        if native:return refuse("NATIVE_ADMISSION_EVIDENCE_NOT_ADMITTED")
+        args=args[1:]
+    admission_ack_registry=bool(not prior_namespace and not seal_successor and not seal_chain and not chain_archive and not signed_chain_archive and not chain_archive_admission and not admission_package and not signed_admission and args and args[0]=="evidence-admission-ack-registry")
+    if admission_ack_registry:
+        if native:return refuse("NATIVE_ADMISSION_ACK_REGISTRY_NOT_ADMITTED")
+        args=args[1:]
+    admission_conflict=bool(not prior_namespace and not seal_successor and not seal_chain and not chain_archive and not signed_chain_archive and not chain_archive_admission and not admission_package and not signed_admission and not admission_ack_registry and args and args[0]=="evidence-admission-conflict-journal")
+    admission_seal=bool(not prior_namespace and not seal_successor and not seal_chain and not chain_archive and not signed_chain_archive and not chain_archive_admission and not admission_package and not signed_admission and not admission_ack_registry and not admission_conflict and args and args[0]=="evidence-admission-journal-seal")
+    if admission_conflict or admission_seal:
+        if native:return refuse("NATIVE_ADMISSION_CONFLICT_NOT_ADMITTED")
+        args=args[1:]
+    routes = ADMISSION_CONFLICT_ROUTES if admission_conflict else ADMISSION_SEAL_ROUTES if admission_seal else ADMISSION_ACK_REGISTRY_ROUTES if admission_ack_registry else ADMISSION_PACKAGE_ROUTES if admission_package else SIGNED_ADMISSION_ROUTES if signed_admission else CHAIN_ARCHIVE_ADMISSION_ROUTES if chain_archive_admission else SIGNED_CHAIN_ARCHIVE_ROUTES if signed_chain_archive else CHAIN_ARCHIVE_ROUTES if chain_archive else SEAL_CHAIN_ROUTES if seal_chain else SEAL_SUCCESSOR_ROUTES if seal_successor else SEAL_CONTINUITY_ROUTES if seal_continuity else JOURNAL_SEAL_ROUTES if journal_seal else CONFLICT_JOURNAL_ROUTES if conflict_journal else ACK_REGISTRY_ROUTES if ack_registry else ACK_ROUTES if acknowledgment else BOUND_RECEPTION_ROUTES if bound_reception else RECEPTION_ROUTES if reception else TRANSFER_ROUTES if transfer else ARCHIVE_ROUTES if archive else RESERVATION_ROUTES if reservation else CUSTODY_ROUTES if custody else RECOVERY_ROUTES if recovery else LIFECYCLE_ROUTES if lifecycle else TRUST_ROUTES if trust else ROUTES
     if not args or args[0] not in routes:
         return refuse("UNKNOWN_OPERATION")
     script, action, required, _ = routes[args[0]]
@@ -725,7 +814,9 @@ def main(argv=None):
             return refuse("INVALID_PIN_FORMAT")
         if (journal_seal or seal_continuity or seal_successor or seal_chain) and name.endswith("-pin") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
             return refuse("INVALID_PIN_FORMAT")
-        if (chain_archive or signed_chain_archive or chain_archive_admission) and (name.endswith("-pin") or name=="nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+        if admission_seal and name=="journal-id" and re.fullmatch(r"[0-9a-f]{64}",value) is None:
+            return refuse("INVALID_PIN_FORMAT")
+        if (chain_archive or signed_chain_archive or chain_archive_admission or admission_package or signed_admission or admission_ack_registry or admission_conflict or admission_seal) and (name.endswith("-pin") or name=="nonce") and re.fullmatch(r"[0-9a-f]{64}",value) is None:
             return refuse("INVALID_PIN_FORMAT")
         supplied[name] = value
     if set(supplied) != set(required):
